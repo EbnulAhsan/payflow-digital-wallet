@@ -12,7 +12,19 @@ import { api, refreshSession } from './lib/api';
 // AuthProvider run (AC: navigation is filtered by role; logout clears the
 // session; protected routes redirect to login).
 vi.mock('./lib/api', () => ({
-  api: { post: vi.fn().mockResolvedValue({}) },
+  api: {
+    post: vi.fn().mockResolvedValue({}),
+    get: vi.fn((url: string) =>
+      Promise.resolve({
+        data:
+          url === '/wallet'
+            ? { walletNumber: '01711000001', balance: '0.00' }
+            : url === '/me'
+              ? { fullName: 'Test User', mobile: '01711000001' }
+              : { items: [], page: 1, size: 5, total: 0, totalPages: 0 },
+      }),
+    ),
+  },
   refreshSession: vi.fn(),
 }));
 
@@ -116,6 +128,10 @@ describe('role-based navigation', () => {
 
   it.each<[Role, string]>([
     ['CUSTOMER', '/admin/users'],
+    // The user view / edit page is admin-only too (NFR-SEC-03).
+    ['CUSTOMER', '/admin/users/12'],
+    ['AGENT', '/admin/users/12'],
+    ['MERCHANT', '/admin/users/12'],
     ['CUSTOMER', '/agent/cash-in'],
     ['AGENT', '/cash-outs'],
     ['MERCHANT', '/send'],

@@ -1,0 +1,80 @@
+import { Prisma } from '@prisma/client';
+import type { PrismaService } from '../prisma/prisma.service';
+import { AccountService, maskName } from './account.service';
+
+function serviceWith(wallet: unknown, queryRaw = jest.fn()) {
+  const prisma = {
+    wallet: { findUnique: jest.fn().mockResolvedValue(wallet) },
+    $queryRaw: queryRaw,
+  };
+  return new AccountService(prisma as unknown as PrismaService);
+}
+
+describe('AccountService', () => {
+  it('returns the balance as a two-decimal string', async () => {
+    const service = serviceWith({
+      balance: new Prisma.Decimal(0),
+      user: { mobile: '01811112222' },
+    });
+
+    await expect(service.getWallet(7n)).resolves.toEqual({
+      walletNumber: '01811112222',
+      balance: '0.00',
+    });
+  });
+
+  it('answers 404 when the account has no wallet', async () => {
+    await expect(serviceWith(null).getWallet(7n)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('returns an empty page without querying when there is no wallet', async () => {
+    const queryRaw = jest.fn();
+
+    await expect(
+      serviceWith(null, queryRaw).listTransactions(7n, { page: 1, size: 5 }),
+    ).resolves.toEqual({
+      items: [],
+      page: 1,
+      size: 5,
+      total: 0,
+      totalPages: 0,
+    });
+    expect(queryRaw).not.toHaveBeenCalled();
+  });
+
+  it('masks only the other party and names the treasury', async () => {
+    const queryRaw = jest
+      .fn()
+      .mockResolvedValueOnce([{ total: 1 }])
+      .mockResolvedValueOnce([
+        {
+          reference: 'PF-20261110-7Q2K9XAB',
+          type: 'ALLOCATION',
+          status: 'COMPLETED',
+          amount: '100.00',
+          outgoing: false,
+          senderNumber: null,
+          senderName: null,
+          receiverNumber: '01811112222',
+          receiverName: 'Test Agent',
+          balanceAfter: '100.00',
+          createdAt: new Date('2026-11-10T08:15:02.000Z'),
+        },
+      ]);
+
+    const page = await serviceWith({ id: 3n }, queryRaw).listTransactions(7n, {
+      page: 1,
+      size: 5,
+    });
+
+    expect(page.items[0]).toMatchObject({
+      direction: 'IN',
+      sender: { walletNumber: null, name: 'Treasury' },
+      receiver: { name: 'Test Agent' },
+    });
+    expect(maskName('Karim Hossain')).toBe('Karim H***');
+    expect(maskName('Karim')).toBe('K***');
+  });
+});
