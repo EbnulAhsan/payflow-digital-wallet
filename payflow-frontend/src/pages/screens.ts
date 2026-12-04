@@ -1,6 +1,8 @@
+import type { TransactionType } from '../wallet/walletApi';
+
 // What each role screen shows, taken from the SRS (the FR id is in `fr`).
-// The screens are not wired to the API yet, so they show the SRS layout
-// with an empty state instead of invented numbers.
+// Screens without an API yet show the SRS layout with an empty state instead
+// of invented numbers.
 
 export interface ScreenSpec {
   title: string;
@@ -10,6 +12,8 @@ export interface ScreenSpec {
   fields?: string[];
   columns?: string[];
   balanceLabel?: string;
+  // The columns are filled from GET /transactions, optionally one type only.
+  history?: { type?: TransactionType };
 }
 
 const HISTORY_COLUMNS = [
@@ -49,6 +53,7 @@ export const SCREENS: Record<string, ScreenSpec> = {
     fr: 'FR-HIS-01, FR-HIS-02',
     summary: 'Your own transactions, newest first.',
     columns: HISTORY_COLUMNS,
+    history: {},
   },
 
   '/agent': {
@@ -76,6 +81,7 @@ export const SCREENS: Record<string, ScreenSpec> = {
     fr: 'FR-TXN-03, FR-HIS-04',
     summary: 'Payments customers made to your wallet.',
     columns: ['Reference', 'Date and time', 'Payer', 'Amount', 'Status'],
+    history: { type: 'PAYMENT' },
     balanceLabel: 'Wallet balance',
   },
   '/merchant/verify': {

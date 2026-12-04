@@ -12,7 +12,19 @@ import { api, refreshSession } from './lib/api';
 // AuthProvider run (AC: navigation is filtered by role; logout clears the
 // session; protected routes redirect to login).
 vi.mock('./lib/api', () => ({
-  api: { post: vi.fn().mockResolvedValue({}) },
+  api: {
+    post: vi.fn().mockResolvedValue({}),
+    get: vi.fn((url: string) =>
+      Promise.resolve({
+        data:
+          url === '/wallet'
+            ? { walletNumber: '01711000001', balance: '0.00' }
+            : url === '/me'
+              ? { fullName: 'Test User', mobile: '01711000001' }
+              : { items: [], page: 1, size: 5, total: 0, totalPages: 0 },
+      }),
+    ),
+  },
   refreshSession: vi.fn(),
 }));
 
