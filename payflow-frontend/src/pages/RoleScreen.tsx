@@ -1,9 +1,11 @@
 import { useLocation } from 'react-router-dom';
-import { formatBdt } from '../lib/money';
+import BalanceCard from '../wallet/BalanceCard';
+import TransactionTable from '../wallet/TransactionTable';
 import { SCREENS } from './screens';
 
 // One layout for every role screen in SRS 5.4. It shows the SRS fields or
-// columns and an empty state until the matching API is connected.
+// columns; balances and history come from the API, the rest show an empty
+// state until the matching API is connected.
 export default function RoleScreen() {
   const { pathname } = useLocation();
   const spec = SCREENS[pathname];
@@ -24,19 +26,7 @@ export default function RoleScreen() {
         <p className="mt-1 text-xs text-slate-600">Requirement: {spec.fr}</p>
       </header>
 
-      {spec.balanceLabel && (
-        <section
-          aria-label={spec.balanceLabel}
-          className="rounded-2xl bg-indigo-900 p-5 text-white shadow-lg"
-        >
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-200">
-            {spec.balanceLabel}
-          </p>
-          <p className="mt-1 text-2xl font-extrabold sm:text-3xl">
-            {formatBdt('0')}
-          </p>
-        </section>
-      )}
+      {spec.balanceLabel && <BalanceCard label={spec.balanceLabel} />}
 
       {spec.fields && (
         <form
@@ -59,7 +49,16 @@ export default function RoleScreen() {
         </form>
       )}
 
-      {spec.columns && (
+      {spec.columns && spec.history && (
+        <TransactionTable
+          key={pathname}
+          title={spec.title}
+          columns={spec.columns}
+          type={spec.history.type}
+        />
+      )}
+
+      {spec.columns && !spec.history && (
         <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
           <table className="min-w-full text-left text-sm">
             <caption className="sr-only">{spec.title}</caption>
