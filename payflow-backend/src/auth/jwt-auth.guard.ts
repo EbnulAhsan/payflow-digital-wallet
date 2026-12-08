@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -9,6 +10,8 @@ import { JwtService } from '@nestjs/jwt';
 import { UserRole, UserStatus } from '@prisma/client';
 import type { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
+import { ALLOW_DURING_PASSWORD_RESET_KEY } from './password-reset.decorator';
+import { requiresPasswordReset } from './password-reset.policy';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
 interface AccessTokenClaims {
@@ -68,7 +71,7 @@ export class JwtAuthGuard implements CanActivate {
 
     const user = await this.prisma.user.findUnique({
       where: { id: BigInt(claims.sub) },
-      select: { id: true, role: true, status: true },
+      select: { id: true, role: true, status: true, mustResetPw: true },
     });
 
     if (!user || user.status !== UserStatus.ACTIVE) {
@@ -76,6 +79,23 @@ export class JwtAuthGuard implements CanActivate {
         user ? 'ACCOUNT_NOT_ACTIVE' : 'UNAUTHENTICATED',
         user ? 'Account not active' : 'Unauthenticated',
       );
+    }
+
+    // FR-ADM-03: until an admin-created agent sets a new password, only the
+    // routes that flow needs are open. The database, not the token claim,
+    // decides, so a token issued before the reset is not locked out after.
+    if (
+      requiresPasswordReset(user) &&
+      !this.reflector.getAllAndOverride<boolean>(
+        ALLOW_DURING_PASSWORD_RESET_KEY,
+        [context.getHandler(), context.getClass()],
+      )
+    ) {
+      throw new ForbiddenException({
+        code: 'PASSWORD_RESET_REQUIRED',
+        title: 'Password reset required',
+        detail: 'You must set a new password before accessing your account.',
+      });
     }
 
     request.authUser = { id: user.id.toString(), role: user.role };

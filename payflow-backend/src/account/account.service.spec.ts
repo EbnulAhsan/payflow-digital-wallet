@@ -78,3 +78,39 @@ describe('AccountService', () => {
     expect(maskName('Karim')).toBe('K***');
   });
 });
+
+describe('AccountService.getProfile (FR-ADM-03)', () => {
+  const profileOf = (role: string, mustResetPw: boolean) => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          fullName: 'Someone',
+          mobile: '01711000001',
+          email: 'someone@example.com',
+          role,
+          status: 'ACTIVE',
+          mustResetPw,
+        }),
+      },
+    };
+    return new AccountService(prisma as unknown as PrismaService).getProfile(
+      7n,
+    );
+  };
+
+  it('reports the reset for an agent who must still set a password', async () => {
+    await expect(profileOf('AGENT', true)).resolves.toMatchObject({
+      role: 'AGENT',
+      mustResetPw: true,
+    });
+  });
+
+  it.each(['ADMIN', 'CUSTOMER', 'MERCHANT'])(
+    'never reports a reset for an %s',
+    async (role) => {
+      await expect(profileOf(role, true)).resolves.toMatchObject({
+        mustResetPw: false,
+      });
+    },
+  );
+});

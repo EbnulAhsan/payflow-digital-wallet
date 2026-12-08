@@ -8,6 +8,7 @@ import {
 import { UserRole } from '@prisma/client';
 import type { Request } from 'express';
 import type { AuthUser } from '../auth/ownership';
+import { AllowDuringPasswordReset } from '../auth/password-reset.decorator';
 import { Roles } from '../auth/roles.decorator';
 import { ListTransactionsQueryDto } from './account.dto';
 import {
@@ -34,6 +35,8 @@ export class AccountController {
 
   @Get('me')
   @Roles(UserRole.ADMIN, ...WALLET_OWNERS)
+  // FR-ADM-03: the UI reads mustResetPw here during the forced reset.
+  @AllowDuringPasswordReset()
   @ApiOperation({ summary: 'Your own profile (SRS 5.3)' })
   getProfile(@Req() request: AccountRequest): Promise<Profile> {
     return this.accountService.getProfile(callerId(request));

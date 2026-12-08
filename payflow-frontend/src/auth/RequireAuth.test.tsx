@@ -27,6 +27,7 @@ const session: AuthResponse = {
     mobile: '01711000001',
     email: 'rahim@example.com',
     role: 'CUSTOMER',
+    mustResetPw: false,
   },
 };
 

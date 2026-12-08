@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import RequireAuth from './auth/RequireAuth';
 import RequireRole from './auth/RequireRole';
-import { NAV_ITEMS } from './auth/roleAccess';
+import { NAV_ITEMS, SET_PASSWORD_PATH } from './auth/roleAccess';
 import AppLayout from './components/AppLayout';
 import AdminUserDetail from './pages/AdminUserDetail';
 import AdminUsers from './pages/AdminUsers';
@@ -10,6 +10,7 @@ import Login from './pages/Login';
 import NoAccess from './pages/NoAccess';
 import Register from './pages/Register';
 import RoleScreen from './pages/RoleScreen';
+import SetPassword from './pages/SetPassword';
 
 // Screens wired to the API; every other path shows its SRS placeholder.
 function screenFor(path: string) {
@@ -33,6 +34,8 @@ export default function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<RequireAuth />}>
+        {/* FR-ADM-03: stands alone, without the menu of other screens. */}
+        <Route path={SET_PASSWORD_PATH} element={<SetPassword />} />
         <Route element={<AppLayout />}>
           <Route path="/no-access" element={<NoAccess />} />
           {NAV_ITEMS.map((item) => (

@@ -25,3 +25,19 @@ export function notifySessionExpired() {
   setAccessToken(null);
   expiredListeners.forEach((listener) => listener());
 }
+
+// The API answers 403 PASSWORD_RESET_REQUIRED (FR-ADM-03) while the user must
+// set a new password; the axios client reports it here so the AuthProvider
+// can send the user to /set-password.
+const resetListeners = new Set<Listener>();
+
+export function onPasswordResetRequired(listener: Listener) {
+  resetListeners.add(listener);
+  return () => {
+    resetListeners.delete(listener);
+  };
+}
+
+export function notifyPasswordResetRequired() {
+  resetListeners.forEach((listener) => listener());
+}
