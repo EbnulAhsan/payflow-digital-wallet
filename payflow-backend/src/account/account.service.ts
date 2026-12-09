@@ -1,8 +1,11 @@
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, UserRole, UserStatus } from '@prisma/client';
+import * as argon2 from 'argon2';
 import { type AuditContext, writeAudit } from '../audit/audit';
+import { hashPassword } from '../auth/password';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
+  ChangePasswordDto,
   ListTransactionsQueryDto,
   TransactionType,
   UpdateProfileDto,
@@ -172,6 +175,64 @@ export class AccountService {
     } catch (error) {
       throw emailTaken(error) ?? error;
     }
+  }
+
+  /**
+   * FR-AUTH-05: change your own password. The current password must be right.
+   * The new hash, the revoked sessions and the audit row commit together. The
+   * audit row names the event only, never a password or a hash.
+   */
+  async changePassword(
+    userId: bigint,
+    body: ChangePasswordDto,
+    audit: AuditContext,
+  ): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+    if (!user) {
+      throw notFound('User not found');
+    }
+
+    // 400, not 401: a 401 would make the web app try to refresh the session.
+    if (!(await argon2.verify(user.passwordHash, body.currentPassword))) {
+      throw problem(
+        400,
+        'CURRENT_PASSWORD_WRONG',
+        'Current password is wrong',
+        'Current password is wrong',
+        ['currentPassword: current password is wrong'],
+      );
+    }
+    if (body.newPassword === body.currentPassword) {
+      throw problem(
+        422,
+        'VALIDATION_FAILED',
+        'Validation failed',
+        'Request validation failed',
+        ['newPassword: must be different from the current password'],
+      );
+    }
+
+    const passwordHash = await hashPassword(body.newPassword);
+    const now = new Date();
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.user.update({
+        where: { id: userId },
+        data: { passwordHash, updatedAt: now },
+      });
+      // Every session signs in again with the new password.
+      await transaction.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await writeAudit(transaction, audit, {
+        action: 'PASSWORD_CHANGED',
+        entityType: 'USER',
+        entityId: userId,
+      });
+    });
   }
 
   async getWallet(userId: bigint): Promise<WalletView> {
