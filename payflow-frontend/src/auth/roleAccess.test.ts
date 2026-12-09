@@ -15,6 +15,7 @@ describe('role navigation (SRS 5.4)', () => {
       'Pay',
       'Pending cash-outs',
       'History',
+      'Profile',
     ]);
   });
 
@@ -24,6 +25,7 @@ describe('role navigation (SRS 5.4)', () => {
       'Cash-in',
       'Cash-out requests',
       'History',
+      'Profile',
     ]);
   });
 
@@ -32,6 +34,7 @@ describe('role navigation (SRS 5.4)', () => {
       'Payments received',
       'Verify reference',
       'History',
+      'Profile',
     ]);
   });
 
@@ -43,7 +46,14 @@ describe('role navigation (SRS 5.4)', () => {
       'Allocations',
       'Transactions',
       'Audit',
+      'Profile',
     ]);
+  });
+
+  it('gives every role a profile (FR-AUTH-04)', () => {
+    for (const role of ROLES) {
+      expect(canAccess(role, '/profile')).toBe(true);
+    }
   });
 
   it('gives the admin no history (admins have no wallet, SRS 1.3)', () => {
@@ -64,9 +74,12 @@ describe('role navigation (SRS 5.4)', () => {
     }
   });
 
-  it('has a role screen definition for every menu item except the customer home', () => {
+  it('has a role screen definition for every menu item except the customer home and the profile', () => {
     const missing = NAV_ITEMS.filter(
-      (item) => item.path !== '/dashboard' && !SCREENS[item.path],
+      (item) =>
+        item.path !== '/dashboard' &&
+        item.path !== '/profile' &&
+        !SCREENS[item.path],
     ).map((item) => item.path);
     expect(missing).toEqual([]);
   });

@@ -8,6 +8,7 @@ import AdminUsers from './pages/AdminUsers';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import NoAccess from './pages/NoAccess';
+import Profile from './pages/Profile';
 import Register from './pages/Register';
 import RoleScreen from './pages/RoleScreen';
 
@@ -16,6 +17,8 @@ function screenFor(path: string) {
   switch (path) {
     case '/dashboard':
       return <Dashboard />;
+    case '/profile':
+      return <Profile />;
     case '/admin/users':
       return <AdminUsers />;
     case '/admin/agents':

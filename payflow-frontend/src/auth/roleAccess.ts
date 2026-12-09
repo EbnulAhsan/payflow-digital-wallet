@@ -47,6 +47,13 @@ export const NAV_ITEMS: NavItem[] = [
     path: '/history',
     roles: ['CUSTOMER', 'AGENT', 'MERCHANT'],
   },
+
+  // FR-AUTH-04, FR-AUTH-05: every signed-in role has a profile.
+  {
+    label: 'Profile',
+    path: '/profile',
+    roles: ['CUSTOMER', 'AGENT', 'MERCHANT', 'ADMIN'],
+  },
 ];
 
 export const ROLE_LABEL: Record<Role, string> = {

@@ -67,18 +67,30 @@ describe('role-based navigation', () => {
     [
       'CUSTOMER',
       '/dashboard',
-      ['Home', 'Send', 'Pay', 'Pending cash-outs', 'History'],
+      ['Home', 'Send', 'Pay', 'Pending cash-outs', 'History', 'Profile'],
     ],
-    ['AGENT', '/agent', ['Float', 'Cash-in', 'Cash-out requests', 'History']],
+    [
+      'AGENT',
+      '/agent',
+      ['Float', 'Cash-in', 'Cash-out requests', 'History', 'Profile'],
+    ],
     [
       'MERCHANT',
       '/merchant',
-      ['Payments received', 'Verify reference', 'History'],
+      ['Payments received', 'Verify reference', 'History', 'Profile'],
     ],
     [
       'ADMIN',
       '/admin',
-      ['Dashboard', 'Users', 'Agents', 'Allocations', 'Transactions', 'Audit'],
+      [
+        'Dashboard',
+        'Users',
+        'Agents',
+        'Allocations',
+        'Transactions',
+        'Audit',
+        'Profile',
+      ],
     ],
   ])('%s sees only its own menu', async (role, home, expected) => {
     refresh.mockResolvedValue(sessionFor(role));
