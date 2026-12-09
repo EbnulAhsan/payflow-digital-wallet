@@ -1,7 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, UserRole, UserStatus } from '@prisma/client';
+import { type AuditContext, writeAudit } from '../audit/audit';
 import { PrismaService } from '../prisma/prisma.service';
-import type { ListTransactionsQueryDto, TransactionType } from './account.dto';
+import type {
+  ListTransactionsQueryDto,
+  TransactionType,
+  UpdateProfileDto,
+} from './account.dto';
 
 export interface Profile {
   id: string;
@@ -60,6 +65,19 @@ interface TransactionRow {
   createdAt: Date;
 }
 
+const PROFILE_SELECT = {
+  fullName: true,
+  mobile: true,
+  email: true,
+  role: true,
+  status: true,
+} satisfies Prisma.UserSelect;
+
+// Fields a user may never change (SRS 1.2: the mobile is the wallet number,
+// SRS 1.3: role, FR-ADM-08 and BR-13: balance) and the primary key.
+const IMMUTABLE_FIELDS = ['id', 'mobile', 'role', 'status', 'balance'] as const;
+const EDITABLE_FIELDS = ['fullName', 'email'] as const;
+
 /** "Karim Hossain" -> "Karim H***", the SRS form of another user's name. */
 export function maskName(fullName: string): string {
   const [first, second] = fullName.trim().split(/\s+/);
@@ -75,18 +93,85 @@ export class AccountService {
   async getProfile(userId: bigint): Promise<Profile> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: {
-        fullName: true,
-        mobile: true,
-        email: true,
-        role: true,
-        status: true,
-      },
+      select: PROFILE_SELECT,
     });
     if (!user) {
       throw notFound('User not found');
     }
     return { id: userId.toString(), ...user };
+  }
+
+  /**
+   * FR-AUTH-04: the signed-in user changes their own name and email. The
+   * change and its audit row commit together (BR-16). Only fields that really
+   * changed are written and audited.
+   */
+  async updateProfile(
+    userId: bigint,
+    body: UpdateProfileDto,
+    audit: AuditContext,
+  ): Promise<Profile> {
+    for (const field of IMMUTABLE_FIELDS) {
+      if (body[field] !== undefined) {
+        throw problem(
+          422,
+          'FIELD_IMMUTABLE',
+          'Field cannot be changed',
+          `${field} cannot be changed`,
+          [`${field}: ${field} cannot be changed`],
+        );
+      }
+    }
+    if (EDITABLE_FIELDS.every((field) => body[field] === undefined)) {
+      throw problem(
+        422,
+        'VALIDATION_FAILED',
+        'Validation failed',
+        'Request validation failed',
+        ['fullName: send at least one of fullName or email'],
+      );
+    }
+
+    try {
+      return await this.prisma.$transaction(async (transaction) => {
+        const current = await transaction.user.findUnique({
+          where: { id: userId },
+          select: PROFILE_SELECT,
+        });
+        if (!current) {
+          throw notFound('User not found');
+        }
+
+        const before: Record<string, string> = {};
+        const after: Record<string, string> = {};
+        for (const field of EDITABLE_FIELDS) {
+          const next = body[field];
+          if (next !== undefined && next !== current[field]) {
+            before[field] = current[field];
+            after[field] = next;
+          }
+        }
+        if (Object.keys(after).length === 0) {
+          return { id: userId.toString(), ...current };
+        }
+
+        const updated = await transaction.user.update({
+          where: { id: userId },
+          data: { ...after, updatedAt: new Date() },
+          select: PROFILE_SELECT,
+        });
+        await writeAudit(transaction, audit, {
+          action: 'PROFILE_UPDATED',
+          entityType: 'USER',
+          entityId: userId,
+          before,
+          after,
+        });
+        return { id: userId.toString(), ...updated };
+      });
+    } catch (error) {
+      throw emailTaken(error) ?? error;
+    }
   }
 
   async getWallet(userId: bigint): Promise<WalletView> {
@@ -189,4 +274,36 @@ function notFound(detail: string): NotFoundException {
     title: 'Not found',
     detail,
   });
+}
+
+// A second user with this email (a race the pre-check cannot see) is a 409.
+function emailTaken(error: unknown): HttpException | undefined {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002'
+  ) {
+    return undefined;
+  }
+  const target = error.meta?.target;
+  const fields = (Array.isArray(target) ? target : [target]).map(String);
+  if (!fields.some((field) => field.includes('email'))) {
+    return undefined;
+  }
+  return problem(
+    409,
+    'EMAIL_TAKEN',
+    'Email address is already in use',
+    'Email address is already in use',
+  );
+}
+
+function problem(
+  status: number,
+  code: string,
+  title: string,
+  detail: string,
+  // Field messages, shown as `errors` in the Problem Details body.
+  message?: string[],
+): HttpException {
+  return new HttpException({ code, title, detail, message }, status);
 }

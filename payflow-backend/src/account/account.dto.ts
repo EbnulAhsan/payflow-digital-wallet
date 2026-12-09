@@ -1,6 +1,17 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  Allow,
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 export const TRANSACTION_TYPES = [
   'ALLOCATION',
@@ -33,4 +44,52 @@ export class ListTransactionsQueryDto {
   @IsOptional()
   @IsIn(TRANSACTION_TYPES)
   type?: TransactionType;
+}
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+const trimLower = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+/**
+ * PATCH /me (FR-AUTH-04): a user may change only the name and the email.
+ * id, mobile (the wallet number, SRS 1.2), role, status and balance are
+ * accepted here only so the service can answer 422 FIELD_IMMUTABLE
+ * (SRS 5.3) instead of a generic error.
+ */
+export class UpdateProfileDto {
+  @ApiPropertyOptional({ example: 'Rahim Uddin', maxLength: 120 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  fullName?: string;
+
+  @ApiPropertyOptional({ example: 'rahim@example.com', maxLength: 254 })
+  @IsOptional()
+  @Transform(trimLower)
+  @IsEmail()
+  @MaxLength(254)
+  email?: string;
+
+  @ApiPropertyOptional({ description: 'Not editable: 422 FIELD_IMMUTABLE' })
+  @Allow()
+  id?: unknown;
+
+  @ApiPropertyOptional({ description: 'Not editable: 422 FIELD_IMMUTABLE' })
+  @Allow()
+  mobile?: unknown;
+
+  @ApiPropertyOptional({ description: 'Not editable: 422 FIELD_IMMUTABLE' })
+  @Allow()
+  role?: unknown;
+
+  @ApiPropertyOptional({ description: 'Not editable: 422 FIELD_IMMUTABLE' })
+  @Allow()
+  status?: unknown;
+
+  @ApiPropertyOptional({ description: 'Not editable: 422 FIELD_IMMUTABLE' })
+  @Allow()
+  balance?: unknown;
 }

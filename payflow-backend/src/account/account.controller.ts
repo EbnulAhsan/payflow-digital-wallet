@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Query, Req } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -7,9 +7,11 @@ import {
 } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import type { Request } from 'express';
+import { randomUUID } from 'node:crypto';
+import type { AuditContext } from '../audit/audit';
 import type { AuthUser } from '../auth/ownership';
 import { Roles } from '../auth/roles.decorator';
-import { ListTransactionsQueryDto } from './account.dto';
+import { ListTransactionsQueryDto, UpdateProfileDto } from './account.dto';
 import {
   AccountService,
   type Profile,
@@ -17,7 +19,7 @@ import {
   type WalletView,
 } from './account.service';
 
-type AccountRequest = Request & { authUser?: AuthUser };
+type AccountRequest = Request & { authUser?: AuthUser; requestId?: string };
 
 // SRS 1.3: admins have no wallet.
 const WALLET_OWNERS = [UserRole.CUSTOMER, UserRole.AGENT, UserRole.MERCHANT];
@@ -39,6 +41,29 @@ export class AccountController {
     return this.accountService.getProfile(callerId(request));
   }
 
+  @Patch('me')
+  @Roles(UserRole.ADMIN, ...WALLET_OWNERS)
+  @ApiOperation({ summary: 'Update your own name and email (FR-AUTH-04)' })
+  @ApiResponse({
+    status: 409,
+    description: 'EMAIL_TAKEN: the email belongs to another account.',
+  })
+  @ApiResponse({
+    status: 422,
+    description:
+      'FIELD_IMMUTABLE (mobile, role, ...) or VALIDATION_FAILED (invalid or empty).',
+  })
+  updateProfile(
+    @Body() body: UpdateProfileDto,
+    @Req() request: AccountRequest,
+  ): Promise<Profile> {
+    return this.accountService.updateProfile(
+      callerId(request),
+      body,
+      auditContext(request),
+    );
+  }
+
   @Get('wallet')
   @Roles(...WALLET_OWNERS)
   @ApiOperation({ summary: 'Your own balance (FR-WAL-02)' })
@@ -57,4 +82,12 @@ export class AccountController {
   ): Promise<TransactionPage> {
     return this.accountService.listTransactions(callerId(request), query);
   }
+}
+
+function auditContext(request: AccountRequest): AuditContext {
+  return {
+    actorId: BigInt(request.authUser!.id),
+    ipAddress: request.ip ?? null,
+    requestId: request.requestId ?? randomUUID(),
+  };
 }
