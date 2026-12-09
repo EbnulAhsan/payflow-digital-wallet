@@ -15,6 +15,8 @@ process.env.NODE_ENV = 'test';
 describe('POST /api/v1/auth/login', () => {
   let app: INestApplication;
   let passwordHash: string;
+  // One mock for user.create, inside or outside a transaction.
+  const createUser = jest.fn();
   const transaction = {
     loginFailure: {
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -23,13 +25,16 @@ describe('POST /api/v1/auth/login', () => {
     },
     user: {
       update: jest.fn().mockResolvedValue({}),
+      // Registration creates the account inside its audit transaction.
+      create: createUser,
     },
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
     $queryRaw: jest.fn().mockResolvedValue([{ lockedUntil: null }]),
   };
   const prisma = {
     user: {
       findUnique: jest.fn(),
-      create: jest.fn(),
+      create: createUser,
     },
     refreshToken: {
       create: jest.fn(),

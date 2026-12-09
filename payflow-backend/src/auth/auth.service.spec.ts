@@ -26,6 +26,7 @@ function makePrisma() {
       create: jest.fn(),
       count: jest.fn(),
     },
+    auditLog: { create: jest.fn() },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
@@ -102,6 +103,43 @@ describe('AuthService.register (FR-AUTH-01)', () => {
     expect(data.email).toBe('rahim@example.com');
     expect(data.passwordHash).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
     expect(await argon2.verify(data.passwordHash, PASSWORD)).toBe(true);
+  });
+
+  it('writes one ACCOUNT_REGISTERED audit row, with no password (BR-16)', async () => {
+    const { service, prisma } = await setup();
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.user.create.mockResolvedValue(createdUser);
+
+    await service.register(registration, {
+      ipAddress: '::ffff:203.0.113.7',
+      requestId: '6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c',
+    });
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+    const { data } = prisma.auditLog.create.mock.calls[0][0] as {
+      data: Record<string, unknown>;
+    };
+    expect(data).toMatchObject({
+      actorId: 1n,
+      action: 'ACCOUNT_REGISTERED',
+      entityType: 'USER',
+      entityId: 1n,
+      afterData: {
+        fullName: 'Rahim',
+        mobile: '01711000001',
+        email: 'rahim@example.com',
+        role: 'CUSTOMER',
+        status: 'PENDING',
+      },
+      ipAddress: '203.0.113.7',
+      requestId: '6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c',
+    });
+    expect(
+      JSON.stringify(data, (_k, v: unknown) =>
+        typeof v === 'bigint' ? v.toString() : v,
+      ),
+    ).not.toMatch(/password|argon2/i);
   });
 
   it('answers 409 MOBILE_TAKEN for a used mobile', async () => {
@@ -271,6 +309,7 @@ describe('AuthService.login (FR-AUTH-02, FR-AUTH-06)', () => {
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { failedLogins: 4, lockedUntil: null } }),
     );
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 
   it('locks the account for 15 minutes on the 5th failure', async () => {
@@ -292,6 +331,22 @@ describe('AuthService.login (FR-AUTH-02, FR-AUTH-06)', () => {
     const minutes = (data.lockedUntil.getTime() - Date.now()) / 60_000;
     expect(minutes).toBeGreaterThan(14.9);
     expect(minutes).toBeLessThanOrEqual(15);
+
+    // BR-16: the lock is a state change made by the system (no actor).
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+    expect(prisma.auditLog.create.mock.calls[0][0]).toMatchObject({
+      data: {
+        actorId: null,
+        action: 'ACCOUNT_LOCKED',
+        entityType: 'USER',
+        entityId: 1n,
+        beforeData: { lockedUntil: null },
+        afterData: {
+          lockedUntil: data.lockedUntil.toISOString(),
+          failedLogins: 5,
+        },
+      },
+    });
   });
 
   it('answers 429 with Retry-After seconds while locked, even with the right password', async () => {

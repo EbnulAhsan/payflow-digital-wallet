@@ -59,3 +59,25 @@ export const editUserSchema = createAgentSchema
   });
 
 export type EditUserFormValues = z.infer<typeof editUserSchema>;
+
+// FR-ADM-05: allocate to an agent. Money is a decimal string (SRS 5.3) with
+// at most 2 decimals and above zero; allocations have no upper limit
+// (FR-TXN-07). The API checks everything again.
+export const allocationSchema = z.object({
+  agentId: z.string().min(1, 'Choose an agent'),
+  amount: z
+    .string()
+    .trim()
+    .regex(
+      /^\d{1,12}(\.\d{1,2})?$/,
+      'Enter an amount like 100000 or 2500.50 (at most 2 decimals)',
+    )
+    .refine((value) => Number(value) > 0, 'The amount must be above 0'),
+  note: z
+    .string()
+    .trim()
+    .min(1, 'A reason is required')
+    .max(140, 'Use at most 140 characters'),
+});
+
+export type AllocationFormValues = z.infer<typeof allocationSchema>;

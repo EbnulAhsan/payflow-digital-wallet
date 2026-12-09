@@ -109,6 +109,7 @@ describe('role-based navigation', () => {
     ['AGENT', '/agent/cash-in', 'Cash-in'],
     ['MERCHANT', '/merchant/verify', 'Verify reference'],
     ['ADMIN', '/admin/allocations', 'Allocations'],
+    ['ADMIN', '/admin/audit', 'Audit trail'],
   ])('%s opens a real screen, not a placeholder', async (role, path, title) => {
     refresh.mockResolvedValue(sessionFor(role));
     renderAt(path);

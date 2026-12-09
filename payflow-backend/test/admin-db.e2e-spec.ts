@@ -502,6 +502,8 @@ describeWithDb('WAL-08 admin user management against PostgreSQL', () => {
           })
         ).map((row) => [row.action, row.actorId]),
       ).toEqual([
+        // BR-16: the self-registration is its own actor.
+        ['ACCOUNT_REGISTERED', user.id],
         ['ACCOUNT_ACTIVATED', adminId],
         ['ACCOUNT_DEACTIVATED', adminId],
         ['ACCOUNT_REACTIVATED', adminId],

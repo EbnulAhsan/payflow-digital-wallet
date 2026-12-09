@@ -14,6 +14,7 @@ import type { Request, Response } from 'express';
 import { LoginDto } from './login.dto';
 import { RegisterDto } from './register.dto';
 import { AuthService, LoginResponse, RegisterResponse } from './auth.service';
+import { auditContextFrom } from '../audit/audit';
 import { Public } from './public.decorator';
 import { readCookie } from './refresh-cookie';
 
@@ -39,8 +40,11 @@ export class AuthController {
   @ApiResponse({ status: 201, description: 'Pending account created.' })
   @ApiResponse({ status: 409, description: 'Mobile number or email is taken.' })
   @ApiResponse({ status: 422, description: 'Registration input is invalid.' })
-  register(@Body() registration: RegisterDto): Promise<RegisterResponse> {
-    return this.authService.register(registration);
+  register(
+    @Body() registration: RegisterDto,
+    @Req() request: Request,
+  ): Promise<RegisterResponse> {
+    return this.authService.register(registration, requestOrigin(request));
   }
 
   @Post('login')
@@ -64,8 +68,12 @@ export class AuthController {
   async login(
     @Body() credentials: LoginDto,
     @Res({ passthrough: true }) response: Response,
+    @Req() request: Request,
   ): Promise<LoginResponse> {
-    const result = await this.authService.login(credentials);
+    const result = await this.authService.login(
+      credentials,
+      requestOrigin(request),
+    );
 
     response.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
       ...REFRESH_COOKIE_OPTIONS,
@@ -79,12 +87,18 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @Public()
-  @ApiOperation({ summary: 'Rotate the refresh token and renew the access token' })
+  @ApiOperation({
+    summary: 'Rotate the refresh token and renew the access token',
+  })
   @ApiResponse({
     status: 200,
-    description: 'Access token returned; rotated refresh token set as a cookie.',
+    description:
+      'Access token returned; rotated refresh token set as a cookie.',
   })
-  @ApiResponse({ status: 401, description: 'Refresh token is invalid or revoked.' })
+  @ApiResponse({
+    status: 401,
+    description: 'Refresh token is invalid or revoked.',
+  })
   async refresh(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -114,4 +128,10 @@ export class AuthController {
     await this.authService.logout(readCookie(request, REFRESH_COOKIE_NAME));
     response.clearCookie(REFRESH_COOKIE_NAME, REFRESH_COOKIE_OPTIONS);
   }
+}
+
+// Nobody is signed in on these routes, so only where the request came from.
+function requestOrigin(request: Request) {
+  const { ipAddress, requestId } = auditContextFrom(request, null);
+  return { ipAddress, requestId };
 }

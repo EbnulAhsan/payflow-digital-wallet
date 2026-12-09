@@ -62,6 +62,7 @@ describe('failed-login lockout', () => {
         return loginState;
       }),
     },
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
   };
   const prisma = {
     user: {
@@ -126,6 +127,15 @@ describe('failed-login lockout', () => {
     }
 
     expect(loginState.failedLogins).toBe(5);
+    // BR-16: the system locked the account; one audit row, no actor.
+    expect(transaction.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        actorId: null,
+        action: 'ACCOUNT_LOCKED',
+        entityType: 'USER',
+        entityId: activeUser.id,
+      }),
+    });
     expect(loginState.lockedUntil).toBeInstanceOf(Date);
 
     const response = await request(app.getHttpServer())

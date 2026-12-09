@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Prisma, UserRole, UserStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { type AuditContext, writeAudit } from '../audit/audit';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './login.dto';
 import { ARGON2_OPTIONS, hashPassword } from './password';
@@ -48,6 +49,14 @@ interface LoginAttemptState {
   lockedUntil: Date | null;
 }
 
+/** Where a request came from, for its audit rows (BR-16). */
+export type RequestOrigin = Omit<AuditContext, 'actorId'>;
+
+const unknownOrigin = (): RequestOrigin => ({
+  ipAddress: null,
+  requestId: randomUUID(),
+});
+
 @Injectable()
 export class AuthService implements OnModuleInit {
   private dummyPasswordHash: string | undefined;
@@ -65,7 +74,10 @@ export class AuthService implements OnModuleInit {
     );
   }
 
-  async register(registration: RegisterDto): Promise<RegisterResponse> {
+  async register(
+    registration: RegisterDto,
+    origin: RequestOrigin = unknownOrigin(),
+  ): Promise<RegisterResponse> {
     const mobile = registration.mobile.trim();
     const email = registration.email.trim().toLowerCase();
 
@@ -84,15 +96,36 @@ export class AuthService implements OnModuleInit {
     const passwordHash = await hashPassword(registration.password);
 
     try {
-      const user = await this.prisma.user.create({
-        data: {
-          fullName: registration.fullName.trim(),
-          mobile,
-          email,
-          passwordHash,
-          role: registration.role,
-          status: UserStatus.PENDING,
-        },
+      const user = await this.prisma.$transaction(async (transaction) => {
+        const created = await transaction.user.create({
+          data: {
+            fullName: registration.fullName.trim(),
+            mobile,
+            email,
+            passwordHash,
+            role: registration.role,
+            status: UserStatus.PENDING,
+          },
+        });
+        // BR-16: the new account is its own actor. The password is never
+        // written to the audit log.
+        await writeAudit(
+          transaction,
+          { ...origin, actorId: created.id },
+          {
+            action: 'ACCOUNT_REGISTERED',
+            entityType: 'USER',
+            entityId: created.id,
+            after: {
+              fullName: created.fullName,
+              mobile: created.mobile,
+              email: created.email,
+              role: created.role,
+              status: created.status,
+            },
+          },
+        );
+        return created;
       });
 
       return {
@@ -132,7 +165,10 @@ export class AuthService implements OnModuleInit {
     }
   }
 
-  async login(credentials: LoginDto): Promise<LoginResult> {
+  async login(
+    credentials: LoginDto,
+    origin: RequestOrigin = unknownOrigin(),
+  ): Promise<LoginResult> {
     const identifier = credentials.identifier.trim();
     const where = identifier.includes('@')
       ? { email: identifier.toLowerCase() }
@@ -156,7 +192,7 @@ export class AuthService implements OnModuleInit {
 
     if (!user || !passwordMatches) {
       if (user) {
-        await this.recordFailedLogin(user.id, now);
+        await this.recordFailedLogin(user.id, now, origin);
       }
       throw this.problem(401, 'INVALID_CREDENTIALS', 'Invalid credentials');
     }
@@ -199,7 +235,11 @@ export class AuthService implements OnModuleInit {
     };
   }
 
-  private async recordFailedLogin(userId: bigint, now: Date): Promise<void> {
+  private async recordFailedLogin(
+    userId: bigint,
+    now: Date,
+    origin: RequestOrigin,
+  ): Promise<void> {
     const windowStartedAt = new Date(now.getTime() - LOGIN_FAILURE_WINDOW_MS);
     const existingLock = await this.prisma.$transaction(async (transaction) => {
       const [state] = await transaction.$queryRaw<LoginAttemptState[]>`
@@ -238,6 +278,20 @@ export class AuthService implements OnModuleInit {
         where: { id: userId },
         data: { failedLogins, lockedUntil },
       });
+      if (lockedUntil) {
+        // BR-16: the system, not a person, locked the account (FR-AUTH-06).
+        await writeAudit(
+          transaction,
+          { ...origin, actorId: null },
+          {
+            action: 'ACCOUNT_LOCKED',
+            entityType: 'USER',
+            entityId: userId,
+            before: { lockedUntil: null },
+            after: { lockedUntil: lockedUntil.toISOString(), failedLogins },
+          },
+        );
+      }
 
       return null;
     });
