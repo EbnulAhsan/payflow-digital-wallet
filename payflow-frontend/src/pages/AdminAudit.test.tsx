@@ -224,6 +224,7 @@ describe('Audit trail page (FR-ADM-07)', () => {
       'Account deactivated',
       'Account reactivated',
       'Account updated',
+      'Profile updated',
       'Account locked',
       'Agent created',
       'Password changed',
