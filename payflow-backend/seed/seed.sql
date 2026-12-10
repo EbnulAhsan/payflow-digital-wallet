@@ -18,7 +18,8 @@ SELECT
     '$argon2id$v=19$m=19456,t=2,p=1$0ZvPYfeKpCzmKHF5M2U2sw$NaKcvwvPZ+XCkj+fKSHooCIB2G6XWQiS58+PxIw+yoM',
     seed.role,
     seed.status,
-    TRUE
+    -- FR-ADM-03: only agents start with a password they must replace.
+    seed.role = 'AGENT'::user_role
 FROM (
     SELECT
         'PayFlow Demo Admin'::VARCHAR AS full_name,
@@ -52,7 +53,8 @@ FROM (
     FROM generate_series(1, 5) AS merchants(i)
 ) AS seed
 ON CONFLICT (email) DO UPDATE
-SET password_hash = EXCLUDED.password_hash;
+SET password_hash = EXCLUDED.password_hash,
+    must_reset_pw = EXCLUDED.must_reset_pw;
 
 DO $$
 BEGIN

@@ -9,6 +9,17 @@ export interface NavItem {
   roles: Role[];
 }
 
+// FR-ADM-03: the only screen open while a user must set a new password.
+export const SET_PASSWORD_PATH = '/set-password';
+
+// FR-ADM-03: only an admin-created agent, who starts with a temporary
+// password, is sent to /set-password. Admins, customers and merchants never
+// are, whatever the flag says.
+export const mustSetPassword = (user: {
+  role: Role;
+  mustResetPw: boolean;
+}): boolean => user.role === 'AGENT' && user.mustResetPw;
+
 export const HOME_PATH: Record<Role, string> = {
   CUSTOMER: '/dashboard',
   AGENT: '/agent',

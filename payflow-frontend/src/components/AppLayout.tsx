@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import Toast from './Toast';
 import { useAuth } from '../auth/useAuth';
 import { ROLE_LABEL, navFor } from '../auth/roleAccess';
 
@@ -10,6 +11,10 @@ const focusRing =
 // and scrolls sideways instead of squeezing the header.
 export default function AppLayout() {
   const { user, logout } = useAuth();
+  const location = useLocation();
+  // A page can hand over a one-off message, e.g. after the first-login
+  // password change (FR-ADM-03).
+  const notice = (location.state as { notice?: unknown } | null)?.notice;
   if (!user) return null;
 
   return (
@@ -59,6 +64,7 @@ export default function AppLayout() {
         </div>
       </header>
 
+      {typeof notice === 'string' && <Toast key={location.key} text={notice} />}
       <Outlet />
     </div>
   );

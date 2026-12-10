@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, UserRole, UserStatus } from '@prisma/client';
+import { requiresPasswordReset } from '../auth/password-reset.policy';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ListTransactionsQueryDto, TransactionType } from './account.dto';
 
@@ -10,6 +11,8 @@ export interface Profile {
   email: string;
   role: UserRole;
   status: UserStatus;
+  // FR-ADM-03: true only for an agent who must still set their password.
+  mustResetPw: boolean;
 }
 
 export interface WalletView {
@@ -81,12 +84,17 @@ export class AccountService {
         email: true,
         role: true,
         status: true,
+        mustResetPw: true,
       },
     });
     if (!user) {
       throw notFound('User not found');
     }
-    return { id: userId.toString(), ...user };
+    return {
+      id: userId.toString(),
+      ...user,
+      mustResetPw: requiresPasswordReset(user),
+    };
   }
 
   async getWallet(userId: bigint): Promise<WalletView> {

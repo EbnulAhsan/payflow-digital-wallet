@@ -228,17 +228,22 @@ describe('POST /api/v1/auth/login', () => {
       mobile: activeUser.mobile,
       email: activeUser.email,
       role: activeUser.role,
+      // FR-ADM-03: only an agent with a temporary password gets true.
+      mustResetPw: false,
     });
     expect(response.body).not.toHaveProperty('refreshToken');
     expect(response.headers['x-request-id']).toBeDefined();
 
-    const claims = await app
-      .get(JwtService)
-      .verifyAsync<{ sub: string; role: string; iat: number; exp: number }>(
-        response.body.accessToken,
-      );
+    const claims = await app.get(JwtService).verifyAsync<{
+      sub: string;
+      role: string;
+      mustResetPw: boolean;
+      iat: number;
+      exp: number;
+    }>(response.body.accessToken);
     expect(claims.sub).toBe('42');
     expect(claims.role).toBe('CUSTOMER');
+    expect(claims.mustResetPw).toBe(false);
     expect(claims.exp - claims.iat).toBe(900);
 
     const cookieHeader = response.headers['set-cookie'];

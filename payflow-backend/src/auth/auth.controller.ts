@@ -15,16 +15,12 @@ import { LoginDto } from './login.dto';
 import { RegisterDto } from './register.dto';
 import { AuthService, LoginResponse, RegisterResponse } from './auth.service';
 import { Public } from './public.decorator';
-import { readCookie } from './refresh-cookie';
-
-const REFRESH_COOKIE_NAME = 'refresh_token';
-const REFRESH_COOKIE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const REFRESH_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: true,
-  sameSite: 'strict' as const,
-  path: '/api/v1/auth',
-};
+import {
+  REFRESH_COOKIE_NAME,
+  REFRESH_COOKIE_OPTIONS,
+  readCookie,
+  setRefreshCookie,
+} from './refresh-cookie';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -66,12 +62,7 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<LoginResponse> {
     const result = await this.authService.login(credentials);
-
-    response.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
-      ...REFRESH_COOKIE_OPTIONS,
-      maxAge: REFRESH_COOKIE_TTL_MS,
-      expires: result.refreshExpiresAt,
-    });
+    setRefreshCookie(response, result.refreshToken, result.refreshExpiresAt);
 
     return result.response;
   }
@@ -79,12 +70,18 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @Public()
-  @ApiOperation({ summary: 'Rotate the refresh token and renew the access token' })
+  @ApiOperation({
+    summary: 'Rotate the refresh token and renew the access token',
+  })
   @ApiResponse({
     status: 200,
-    description: 'Access token returned; rotated refresh token set as a cookie.',
+    description:
+      'Access token returned; rotated refresh token set as a cookie.',
   })
-  @ApiResponse({ status: 401, description: 'Refresh token is invalid or revoked.' })
+  @ApiResponse({
+    status: 401,
+    description: 'Refresh token is invalid or revoked.',
+  })
   async refresh(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -93,11 +90,7 @@ export class AuthController {
       readCookie(request, REFRESH_COOKIE_NAME),
     );
 
-    response.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
-      ...REFRESH_COOKIE_OPTIONS,
-      maxAge: REFRESH_COOKIE_TTL_MS,
-      expires: result.refreshExpiresAt,
-    });
+    setRefreshCookie(response, result.refreshToken, result.refreshExpiresAt);
 
     return result.response;
   }

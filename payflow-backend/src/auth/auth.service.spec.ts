@@ -78,6 +78,7 @@ const createdUser = {
   email: 'rahim@example.com',
   role: UserRole.CUSTOMER,
   status: UserStatus.PENDING,
+  mustResetPw: false,
 };
 
 describe('AuthService.register (FR-AUTH-01)', () => {
@@ -199,10 +200,10 @@ describe('AuthService.login (FR-AUTH-02, FR-AUTH-06)', () => {
       accessToken: 'signed-jwt',
       tokenType: 'Bearer',
       expiresIn: 900,
-      user: { id: '1', role: 'CUSTOMER' },
+      user: { id: '1', role: 'CUSTOMER', mustResetPw: false },
     });
     expect(jwt.signAsync).toHaveBeenCalledWith(
-      { role: 'CUSTOMER' },
+      { role: 'CUSTOMER', mustResetPw: false },
       expect.objectContaining({
         algorithm: 'HS256',
         expiresIn: '15m',
@@ -499,5 +500,194 @@ describe('AuthService.logout (FR-AUTH-03)', () => {
 
     await expect(service.logout(token)).resolves.toBeUndefined();
     expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService first-login reset (FR-ADM-03)', () => {
+  it('tells the client in the login response and the token claim', async () => {
+    const { service, prisma, jwt } = await setup();
+    prisma.user.findUnique.mockResolvedValue({
+      ...createdUser,
+      status: UserStatus.ACTIVE,
+      role: UserRole.AGENT,
+      mustResetPw: true,
+      lockedUntil: null,
+      passwordHash: await argon2.hash(PASSWORD, { type: argon2.argon2id }),
+    });
+    prisma.$queryRaw.mockResolvedValue([{ lockedUntil: null }]);
+
+    const result = await service.login({
+      identifier: 'rahim@example.com',
+      password: PASSWORD,
+    });
+
+    expect(result.response.user.mustResetPw).toBe(true);
+    expect(jwt.signAsync).toHaveBeenCalledWith(
+      { role: 'AGENT', mustResetPw: true },
+      expect.anything(),
+    );
+  });
+});
+
+describe('AuthService reset is for agents only (FR-ADM-03)', () => {
+  it.each([UserRole.ADMIN, UserRole.CUSTOMER, UserRole.MERCHANT])(
+    'reports no reset for an %s, even with must_reset_pw set',
+    async (role) => {
+      const { service, prisma, jwt } = await setup();
+      prisma.user.findUnique.mockResolvedValue({
+        ...createdUser,
+        role,
+        status: UserStatus.ACTIVE,
+        mustResetPw: true,
+        lockedUntil: null,
+        passwordHash: await argon2.hash(PASSWORD, { type: argon2.argon2id }),
+      });
+      prisma.$queryRaw.mockResolvedValue([{ lockedUntil: null }]);
+
+      const result = await service.login({
+        identifier: 'rahim@example.com',
+        password: PASSWORD,
+      });
+
+      expect(result.response.user.mustResetPw).toBe(false);
+      expect(jwt.signAsync).toHaveBeenCalledWith(
+        { role, mustResetPw: false },
+        expect.anything(),
+      );
+    },
+  );
+});
+
+describe('AuthService.changePassword (FR-AUTH-05, FR-ADM-03)', () => {
+  const TEMPORARY = 'Temp0rary9x';
+  const NEW_PASSWORD = 'N3wPassword!';
+  const audit = {
+    actorId: 30n,
+    ipAddress: '203.0.113.7',
+    requestId: '0b6c9f0e-6d1e-4c51-8a7d-2f3b9a1c4e55',
+  };
+
+  async function agentSetup() {
+    const context = await setup();
+    context.prisma.user.findUnique.mockResolvedValue({
+      ...createdUser,
+      id: 30n,
+      role: UserRole.AGENT,
+      status: UserStatus.ACTIVE,
+      mustResetPw: true,
+      passwordHash: await argon2.hash(TEMPORARY, { type: argon2.argon2id }),
+    });
+    context.prisma.refreshToken.updateMany.mockResolvedValue({ count: 2 });
+    Object.assign(context.prisma, {
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+    });
+    return context as typeof context & {
+      prisma: { auditLog: { create: jest.Mock } };
+    };
+  }
+
+  it('stores a new Argon2id hash, clears the reset flag, revokes every session and starts a new one', async () => {
+    const { service, prisma, jwt } = await agentSetup();
+
+    const result = await service.changePassword(
+      30n,
+      { currentPassword: TEMPORARY, newPassword: NEW_PASSWORD },
+      audit,
+    );
+
+    const update = prisma.user.update.mock.calls[0][0] as {
+      where: { id: bigint };
+      data: { passwordHash: string; mustResetPw: boolean };
+    };
+    expect(update.where).toEqual({ id: 30n });
+    expect(update.data.mustResetPw).toBe(false);
+    expect(update.data.passwordHash).toMatch(/^\$argon2id\$/);
+    await expect(
+      argon2.verify(update.data.passwordHash, NEW_PASSWORD),
+    ).resolves.toBe(true);
+
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: 30n, revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    const created = prisma.refreshToken.create.mock.calls[0][0] as {
+      data: { userId: bigint; tokenHash: string };
+    };
+    expect(created.data.userId).toBe(30n);
+    expect(created.data.tokenHash).toBe(
+      createHash('sha256').update(result.refreshToken).digest('hex'),
+    );
+
+    expect(result.response.user).toMatchObject({
+      id: '30',
+      role: 'AGENT',
+      mustResetPw: false,
+    });
+    expect(jwt.signAsync).toHaveBeenCalledWith(
+      { role: 'AGENT', mustResetPw: false },
+      expect.objectContaining({ subject: '30' }),
+    );
+
+    const auditRow = prisma.auditLog.create.mock.calls[0][0].data;
+    expect(auditRow).toMatchObject({
+      actorId: 30n,
+      action: 'PASSWORD_CHANGED',
+      entityType: 'USER',
+      entityId: 30n,
+      beforeData: { mustResetPw: true },
+      afterData: { mustResetPw: false, revokedSessions: 2 },
+    });
+    // The password and its hash never reach the audit log.
+    const written = JSON.stringify(auditRow, (_key, value: unknown) =>
+      typeof value === 'bigint' ? value.toString() : value,
+    );
+    expect(written).not.toContain(NEW_PASSWORD);
+    expect(written).not.toContain('argon2');
+  });
+
+  it('answers 400 CURRENT_PASSWORD_WRONG and changes nothing', async () => {
+    const { service, prisma } = await agentSetup();
+
+    expect(
+      await failure(
+        service.changePassword(
+          30n,
+          { currentPassword: 'Wrong0ne99', newPassword: NEW_PASSWORD },
+          audit,
+        ),
+      ),
+    ).toMatchObject({ status: 400, code: 'CURRENT_PASSWORD_WRONG' });
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('answers 422 when the new password equals the current one', async () => {
+    const { service, prisma } = await agentSetup();
+
+    expect(
+      await failure(
+        service.changePassword(
+          30n,
+          { currentPassword: TEMPORARY, newPassword: TEMPORARY },
+          audit,
+        ),
+      ),
+    ).toMatchObject({ status: 422, code: 'VALIDATION_FAILED' });
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 when the user no longer exists', async () => {
+    const { service, prisma } = await setup();
+    prisma.user.findUnique.mockResolvedValue(null);
+
+    expect(
+      await failure(
+        service.changePassword(
+          99n,
+          { currentPassword: TEMPORARY, newPassword: NEW_PASSWORD },
+          audit,
+        ),
+      ),
+    ).toMatchObject({ status: 404 });
   });
 });
