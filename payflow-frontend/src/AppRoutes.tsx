@@ -3,6 +3,8 @@ import RequireAuth from './auth/RequireAuth';
 import RequireRole from './auth/RequireRole';
 import { NAV_ITEMS, SET_PASSWORD_PATH } from './auth/roleAccess';
 import AppLayout from './components/AppLayout';
+import AdminAllocations from './pages/AdminAllocations';
+import AdminAudit from './pages/AdminAudit';
 import AdminUserDetail from './pages/AdminUserDetail';
 import AdminUsers from './pages/AdminUsers';
 import Dashboard from './pages/Dashboard';
@@ -21,6 +23,10 @@ function screenFor(path: string) {
       return <AdminUsers />;
     case '/admin/agents':
       return <AdminUsers fixedRole="AGENT" />;
+    case '/admin/allocations':
+      return <AdminAllocations />;
+    case '/admin/audit':
+      return <AdminAudit />;
     default:
       return <RoleScreen />;
   }

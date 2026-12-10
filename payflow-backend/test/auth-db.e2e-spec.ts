@@ -46,12 +46,9 @@ describeWithDb('Auth API against PostgreSQL (FR-AUTH-01, FR-AUTH-02)', () => {
     prisma = app.get(PrismaService);
   });
 
+  // The account is kept: its ACCOUNT_REGISTERED audit row refers to it, and
+  // audit rows are never deleted (BR-11). Random values keep re-runs apart.
   afterAll(async () => {
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (user) {
-      await prisma.refreshToken.deleteMany({ where: { userId: user.id } });
-      await prisma.user.delete({ where: { id: user.id } });
-    }
     await app.close();
   });
 

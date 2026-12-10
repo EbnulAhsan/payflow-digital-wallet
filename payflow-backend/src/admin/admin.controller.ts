@@ -18,8 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import type { Request } from 'express';
-import { randomUUID } from 'node:crypto';
-import type { AuditContext } from '../audit/audit';
+import { auditContextFrom } from '../audit/audit';
 import type { AuthUser } from '../auth/ownership';
 import { Roles } from '../auth/roles.decorator';
 import {
@@ -83,7 +82,11 @@ export class AdminController {
     @Body() body: UpdateUserDto,
     @Req() request: AdminRequest,
   ): Promise<UserSummary> {
-    return this.adminService.updateUser(userId, body, auditContext(request));
+    return this.adminService.updateUser(
+      userId,
+      body,
+      auditContextFrom(request),
+    );
   }
 
   @Post('users/:id/activate')
@@ -99,7 +102,7 @@ export class AdminController {
     @Param('id', ParseUserIdPipe) userId: bigint,
     @Req() request: AdminRequest,
   ): Promise<UserSummary> {
-    return this.adminService.activate(userId, auditContext(request));
+    return this.adminService.activate(userId, auditContextFrom(request));
   }
 
   @Post('users/:id/deactivate')
@@ -119,7 +122,11 @@ export class AdminController {
     @Body() body: DeactivateUserDto,
     @Req() request: AdminRequest,
   ): Promise<UserSummary> {
-    return this.adminService.deactivate(userId, body, auditContext(request));
+    return this.adminService.deactivate(
+      userId,
+      body,
+      auditContextFrom(request),
+    );
   }
 
   @Post('users/:id/reactivate')
@@ -133,7 +140,7 @@ export class AdminController {
     @Param('id', ParseUserIdPipe) userId: bigint,
     @Req() request: AdminRequest,
   ): Promise<UserSummary> {
-    return this.adminService.reactivate(userId, auditContext(request));
+    return this.adminService.reactivate(userId, auditContextFrom(request));
   }
 
   // FR-ADM-03, BR-14: the only account an admin creates is an agent.
@@ -147,15 +154,6 @@ export class AdminController {
     @Body() body: CreateAgentDto,
     @Req() request: AdminRequest,
   ): Promise<AgentCreated> {
-    return this.adminService.createAgent(body, auditContext(request));
+    return this.adminService.createAgent(body, auditContextFrom(request));
   }
-}
-
-function auditContext(request: AdminRequest): AuditContext {
-  return {
-    // JwtAuthGuard always sets authUser before an @Roles route runs.
-    actorId: request.authUser ? BigInt(request.authUser.id) : null,
-    ipAddress: request.ip ?? null,
-    requestId: request.requestId ?? randomUUID(),
-  };
 }

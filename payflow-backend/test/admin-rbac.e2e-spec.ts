@@ -111,6 +111,9 @@ describe('Admin RBAC matrix (SRS 1.3, NFR-SEC-03)', () => {
         { method: 'post', path: '/api/v1/admin/agents' },
         { method: 'get', path: '/api/v1/admin/users/1' },
         { method: 'patch', path: '/api/v1/admin/users/1' },
+        { method: 'post', path: '/api/v1/admin/allocations' },
+        { method: 'get', path: '/api/v1/admin/allocations' },
+        { method: 'get', path: '/api/v1/admin/audit-logs' },
       ]),
     );
   });
