@@ -44,6 +44,8 @@ export interface AllocationPage {
 }
 
 export interface AllocationFilters {
+  // Part of the reference, agent name or mobile, or note; '' = no search.
+  q: string;
   agentId: string; // '' = all agents
   from: string; // YYYY-MM-DD (Dhaka) or ''
   to: string;
@@ -63,6 +65,7 @@ export function useAllocations(filters: AllocationFilters) {
         params: {
           page: filters.page,
           size: filters.size,
+          q: filters.q.trim() || undefined,
           agentId: filters.agentId || undefined,
           from: filters.from || undefined,
           to: filters.to || undefined,

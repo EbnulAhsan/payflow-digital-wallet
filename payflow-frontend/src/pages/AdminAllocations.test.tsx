@@ -195,10 +195,44 @@ describe('Allocations page (FR-ADM-05)', () => {
       expect(lastListParams()).toEqual({
         page: 1,
         size: 20,
+        q: undefined,
         agentId: undefined,
         from: undefined,
         to: undefined,
       }),
+    );
+  });
+
+  it('searches by text once typing pauses, then resets the search', async () => {
+    renderPage();
+    await screen.findByRole('table');
+    const listCalls = () =>
+      get.mock.calls.filter(([url]) => url === '/admin/allocations').length;
+    const before = listCalls();
+
+    await userEvent.type(screen.getByLabelText('Search'), '  Mirpur ');
+
+    await waitFor(() =>
+      expect(lastListParams()).toMatchObject({ q: 'Mirpur', page: 1 }),
+    );
+    // One request for the finished word, not one per key.
+    expect(listCalls()).toBe(before + 1);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Reset filters' }),
+    );
+    expect(screen.getByLabelText('Search')).toHaveValue('');
+    await waitFor(() => expect(lastListParams().q).toBeUndefined());
+  });
+
+  it('searches at once on Enter', async () => {
+    renderPage();
+    await screen.findByRole('table');
+
+    await userEvent.type(screen.getByLabelText('Search'), 'PF-2026{Enter}');
+
+    await waitFor(() =>
+      expect(lastListParams()).toMatchObject({ q: 'PF-2026', page: 1 }),
     );
   });
 

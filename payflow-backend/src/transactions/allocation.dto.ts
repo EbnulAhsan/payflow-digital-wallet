@@ -14,6 +14,11 @@ import {
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
+// An empty search (e.g. "?q=") means no search.
+const trimOrDrop = ({ value }: { value: unknown }) => {
+  const trimmed = trim({ value });
+  return trimmed === '' ? undefined : trimmed;
+};
 
 const USER_ID = /^[1-9]\d{0,18}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -42,6 +47,18 @@ export class CreateAllocationDto {
 
 /** GET /admin/allocations. Dates are Asia/Dhaka calendar days, inclusive. */
 export class ListAllocationsQueryDto {
+  @ApiPropertyOptional({
+    example: 'Mirpur',
+    description:
+      "Part of the reference, the agent's name or mobile, or the note",
+  })
+  @IsOptional()
+  @Transform(trimOrDrop)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  q?: string;
+
   @ApiPropertyOptional({ example: '2' })
   @IsOptional()
   @Transform(trim)

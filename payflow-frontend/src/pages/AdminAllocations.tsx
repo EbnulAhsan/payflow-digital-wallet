@@ -18,7 +18,9 @@ import { formatBdt } from '../lib/money';
 import { problemMessage } from '../lib/problem';
 
 const PAGE_SIZE = 20;
+const SEARCH_DELAY_MS = 300;
 const NO_FILTERS: AllocationFilters = {
+  q: '',
   agentId: '',
   from: '',
   to: '',
@@ -53,6 +55,8 @@ const COLUMNS = [
 // by agent and date.
 export default function AdminAllocations() {
   const [filters, setFilters] = useState<AllocationFilters>(NO_FILTERS);
+  // What the search box shows; it reaches the filters once typing pauses.
+  const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const allocations = useAllocations(filters);
@@ -66,8 +70,27 @@ export default function AdminAllocations() {
 
   const changeFilters = (next: Partial<AllocationFilters>) =>
     setFilters((current) => ({ ...current, page: 1, ...next }));
+
+  useEffect(() => {
+    const q = search.trim();
+    if (q === filters.q) return;
+    const timer = window.setTimeout(
+      () => setFilters((current) => ({ ...current, page: 1, q })),
+      SEARCH_DELAY_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [search, filters.q]);
+
+  const resetFilters = () => {
+    setSearch('');
+    setFilters(NO_FILTERS);
+  };
   const filtered =
-    filters.agentId !== '' || filters.from !== '' || filters.to !== '';
+    search.trim() !== '' ||
+    filters.q !== '' ||
+    filters.agentId !== '' ||
+    filters.from !== '' ||
+    filters.to !== '';
   const page = allocations.data;
 
   return (
@@ -129,6 +152,27 @@ export default function AdminAllocations() {
         aria-label="Filters"
         className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]"
       >
+        <div className="sm:col-span-2 lg:col-span-4">
+          <label htmlFor="filter-search" className={labelClass}>
+            Search
+          </label>
+          <input
+            id="filter-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter searches at once, without waiting for the pause.
+              if (event.key === 'Enter') {
+                changeFilters({ q: search.trim() });
+              }
+            }}
+            maxLength={100}
+            placeholder="Reference, agent name, mobile or note"
+            autoComplete="off"
+            className={inputClass}
+          />
+        </div>
         <div>
           <label htmlFor="filter-agent" className={labelClass}>
             Agent
@@ -176,7 +220,7 @@ export default function AdminAllocations() {
         <div className="flex items-end">
           <button
             type="button"
-            onClick={() => setFilters(NO_FILTERS)}
+            onClick={resetFilters}
             disabled={!filtered}
             className={`${secondaryButton} w-full`}
           >
@@ -212,7 +256,7 @@ export default function AdminAllocations() {
             <p className="font-semibold text-slate-900">No allocations</p>
             <p className="mt-1 text-sm text-slate-600">
               {filtered
-                ? 'Nothing matches these filters. Try another agent or date range.'
+                ? 'Nothing matches these filters. Try another search, agent or date range.'
                 : 'Allocate funds to an agent to see it here.'}
             </p>
           </div>

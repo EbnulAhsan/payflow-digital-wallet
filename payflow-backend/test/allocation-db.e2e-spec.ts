@@ -466,6 +466,43 @@ describeWithDb('WAL-16 admin fund allocation against PostgreSQL', () => {
       expect(past.body.total).toBe(0);
     });
 
+    it('searches by reference, agent name, mobile and note', async () => {
+      const agent = await createAgent('searchable');
+      await allocate({
+        agentId: agent.id,
+        amount: '100.00',
+        note: 'Eid float 50%',
+      });
+      const [item] = (await list(`?agentId=${agent.id}`).expect(200)).body
+        .items as { reference: string }[];
+
+      for (const q of [
+        item.reference.toLowerCase(),
+        'agent SEARCHABLE',
+        agent.mobile.slice(-6),
+        'eid float',
+      ]) {
+        const found = await list(
+          `?agentId=${agent.id}&q=${encodeURIComponent(q)}`,
+        ).expect(200);
+        expect(found.body.total).toBe(1);
+      }
+
+      // % is a literal character, not a wildcard.
+      const literal = await list(
+        `?agentId=${agent.id}&q=${encodeURIComponent('float 50%')}`,
+      ).expect(200);
+      expect(literal.body.total).toBe(1);
+      const none = await list(
+        `?agentId=${agent.id}&q=${encodeURIComponent('Eid%50')}`,
+      ).expect(200);
+      expect(none.body.total).toBe(0);
+
+      // A blank search is no search.
+      const blank = await list(`?agentId=${agent.id}&q=%20`).expect(200);
+      expect(blank.body.total).toBe(1);
+    });
+
     it('answers 422 RANGE_TOO_LONG past 366 days and 422 for from after to', async () => {
       const long = await list('?from=2024-01-01&to=2025-01-02').expect(422);
       expect(long.body.code).toBe('RANGE_TOO_LONG');

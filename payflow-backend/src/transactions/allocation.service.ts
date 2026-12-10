@@ -1,6 +1,7 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { type AuditContext, writeAudit } from '../audit/audit';
+import { containsPattern } from '../audit/audit-log.service';
 import { checkRange, dhakaDayConditions } from '../common/dhaka-range';
 import { problem, type ProblemBody } from '../common/problems';
 import { PrismaService } from '../prisma/prisma.service';
@@ -290,6 +291,15 @@ export class AllocationService {
     const conditions = [Prisma.sql`t.type = 'ALLOCATION'`];
     if (query.agentId) {
       conditions.push(Prisma.sql`aw.user_id = ${BigInt(query.agentId)}`);
+    }
+    if (query.q) {
+      // A literal substring: % and _ in the search are not wildcards.
+      const pattern = containsPattern(query.q);
+      conditions.push(Prisma.sql`(
+        t.reference ILIKE ${pattern}
+        OR agent.full_name ILIKE ${pattern}
+        OR agent.mobile LIKE ${pattern}
+        OR t.note ILIKE ${pattern})`);
     }
     conditions.push(
       ...dhakaDayConditions('t.created_at', query.from, query.to),

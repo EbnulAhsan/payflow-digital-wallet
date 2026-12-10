@@ -349,6 +349,26 @@ describe('AllocationService.listAllocations', () => {
     expect(listCall).toContain('2026-11-30');
   });
 
+  it('searches reference, agent name, mobile and note as a literal substring', async () => {
+    const { service, prisma } = setup();
+    prisma.$queryRaw
+      .mockResolvedValueOnce([{ total: 0 }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+
+    await service.listAllocations({ q: '50%_off', page: 1, size: 20 });
+
+    for (const call of prisma.$queryRaw.mock.calls.slice(0, 2)) {
+      const text = JSON.stringify(call);
+      expect(text).toContain('t.reference ILIKE');
+      expect(text).toContain('agent.full_name ILIKE');
+      expect(text).toContain('agent.mobile LIKE');
+      expect(text).toContain('t.note ILIKE');
+      // % and _ are escaped, so they match themselves.
+      expect(text).toContain(JSON.stringify('%50\\%\\_off%'));
+    }
+  });
+
   it('works with no filters and no treasury row', async () => {
     const { service, prisma } = setup();
     prisma.$queryRaw
