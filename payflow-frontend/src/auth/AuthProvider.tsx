@@ -8,7 +8,11 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { api, refreshSession } from '../lib/api';
 import { AuthContext, type AuthStatus } from './authContext';
-import { onSessionExpired, setAccessToken } from './session';
+import {
+  onPasswordResetRequired,
+  onSessionExpired,
+  setAccessToken,
+} from './session';
 import type { AuthResponse, AuthUser } from './types';
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
@@ -49,6 +53,20 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   // The API client reports a failed refresh here.
   useEffect(() => onSessionExpired(endSession), [endSession]);
+
+  // FR-ADM-03: a 403 PASSWORD_RESET_REQUIRED from any call marks the user, and
+  // RequireAuth then shows /set-password.
+  useEffect(
+    () =>
+      onPasswordResetRequired(() =>
+        setUser((current) =>
+          current && !current.mustResetPw
+            ? { ...current, mustResetPw: true }
+            : current,
+        ),
+      ),
+    [],
+  );
 
   const logout = useCallback(async () => {
     try {

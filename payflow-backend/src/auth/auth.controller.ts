@@ -16,16 +16,12 @@ import { RegisterDto } from './register.dto';
 import { AuthService, LoginResponse, RegisterResponse } from './auth.service';
 import { auditContextFrom } from '../audit/audit';
 import { Public } from './public.decorator';
-import { readCookie } from './refresh-cookie';
-
-const REFRESH_COOKIE_NAME = 'refresh_token';
-const REFRESH_COOKIE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const REFRESH_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: true,
-  sameSite: 'strict' as const,
-  path: '/api/v1/auth',
-};
+import {
+  REFRESH_COOKIE_NAME,
+  REFRESH_COOKIE_OPTIONS,
+  readCookie,
+  setRefreshCookie,
+} from './refresh-cookie';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -70,16 +66,12 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
     @Req() request: Request,
   ): Promise<LoginResponse> {
+    // The origin goes into the ACCOUNT_LOCKED audit row (BR-16, FR-AUTH-06).
     const result = await this.authService.login(
       credentials,
       requestOrigin(request),
     );
-
-    response.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
-      ...REFRESH_COOKIE_OPTIONS,
-      maxAge: REFRESH_COOKIE_TTL_MS,
-      expires: result.refreshExpiresAt,
-    });
+    setRefreshCookie(response, result.refreshToken, result.refreshExpiresAt);
 
     return result.response;
   }
@@ -107,11 +99,7 @@ export class AuthController {
       readCookie(request, REFRESH_COOKIE_NAME),
     );
 
-    response.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
-      ...REFRESH_COOKIE_OPTIONS,
-      maxAge: REFRESH_COOKIE_TTL_MS,
-      expires: result.refreshExpiresAt,
-    });
+    setRefreshCookie(response, result.refreshToken, result.refreshExpiresAt);
 
     return result.response;
   }

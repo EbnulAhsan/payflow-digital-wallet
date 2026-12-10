@@ -30,7 +30,7 @@ vi.mock('./lib/api', () => ({
 
 const refresh = vi.mocked(refreshSession);
 
-const sessionFor = (role: Role): AuthResponse => ({
+const sessionFor = (role: Role, mustResetPw = false): AuthResponse => ({
   accessToken: 'token',
   tokenType: 'Bearer',
   expiresIn: 900,
@@ -40,6 +40,7 @@ const sessionFor = (role: Role): AuthResponse => ({
     mobile: '01711000001',
     email: 'test@example.com',
     role,
+    mustResetPw,
   },
 });
 
@@ -169,5 +170,122 @@ describe('role-based navigation', () => {
       await screen.findByRole('button', { name: /sign in/i }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+  });
+});
+
+describe('first-login password reset (FR-ADM-03)', () => {
+  beforeEach(() => {
+    refresh.mockReset();
+    vi.mocked(api.post).mockReset();
+    vi.mocked(api.post).mockResolvedValue({});
+  });
+
+  it.each(['/agent', '/agent/cash-in', '/history', '/no-access'])(
+    'sends an agent who must reset from %s to /set-password, with no menu',
+    async (path) => {
+      refresh.mockResolvedValue(sessionFor('AGENT', true));
+      renderAt(path);
+
+      expect(
+        await screen.findByRole('heading', { name: 'Set a new password' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          /Please set a new password to activate access to your Agent wallet\./,
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('navigation', { name: 'Main' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('opens the agent home with a toast once the new password is set', async () => {
+    refresh.mockResolvedValue(sessionFor('AGENT', true));
+    vi.mocked(api.post).mockImplementation((url: string) =>
+      Promise.resolve(
+        url === '/me/password'
+          ? { data: { ...sessionFor('AGENT'), accessToken: 'new-token' } }
+          : {},
+      ),
+    );
+    renderAt('/agent');
+
+    await userEvent.type(
+      await screen.findByLabelText('Current (temporary) password'),
+      'Temp0rary9x',
+    );
+    await userEvent.type(screen.getByLabelText('New password'), 'MyOwn9Pass');
+    await userEvent.type(
+      screen.getByLabelText('Confirm new password'),
+      'MyOwn9Pass',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Set new password' }),
+    );
+
+    expect(api.post).toHaveBeenCalledWith('/me/password', {
+      currentPassword: 'Temp0rary9x',
+      newPassword: 'MyOwn9Pass',
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'Float' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Your new password is set.',
+    );
+    expect(menu().getByRole('link', { name: 'Cash-in' })).toBeInTheDocument();
+  });
+
+  // FR-ADM-03 applies to admin-created agents only.
+  it.each<[Role, string, string]>([
+    ['ADMIN', '/admin', 'Dashboard'],
+    ['CUSTOMER', '/dashboard', 'Home'],
+    ['MERCHANT', '/merchant', 'Payments received'],
+  ])(
+    'never sends a %s to /set-password, even with must_reset_pw set',
+    async (role, home, link) => {
+      refresh.mockResolvedValue(sessionFor(role, true));
+      renderAt(home);
+
+      expect(
+        await within(
+          await screen.findByRole('navigation', { name: 'Main' }),
+        ).findByRole('link', { name: link }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Set a new password' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it.each<[Role, string]>([
+    ['ADMIN', 'Dashboard'],
+    ['CUSTOMER', 'Home'],
+  ])(
+    'sends a %s who opens /set-password back to their home screen',
+    async (role, link) => {
+      refresh.mockResolvedValue(sessionFor(role, true));
+      renderAt('/set-password');
+
+      expect(
+        await within(
+          await screen.findByRole('navigation', { name: 'Main' }),
+        ).findByRole('link', { name: link }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Set a new password' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('sends a user who has nothing to reset away from /set-password', async () => {
+    refresh.mockResolvedValue(sessionFor('AGENT'));
+    renderAt('/set-password');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Float' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
