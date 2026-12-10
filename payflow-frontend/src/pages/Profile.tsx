@@ -120,7 +120,6 @@ function ProfileForm({ initial }: { initial: ProfileFormValues }) {
 }
 
 function PasswordForm() {
-  const { logout } = useAuth();
   const change = useChangePassword();
   const {
     register,
@@ -137,23 +136,17 @@ function PasswordForm() {
     },
   });
 
-  // The server ends every session when the password changes (FR-AUTH-05),
-  // so the next step is to sign in again with the new password.
+  // FR-AUTH-05: the server signs out every other session and gives this
+  // browser a new one, so the user stays signed in here.
   if (change.isSuccess) {
     return (
-      <div role="status" className="mt-4 space-y-4">
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          Your password was changed. For your safety every session was signed
-          out. Please sign in again with your new password.
-        </p>
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className={primaryButton}
-        >
-          Sign in again
-        </button>
-      </div>
+      <p
+        role="status"
+        className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+      >
+        Your password was changed. Every other device and browser was signed
+        out. You stay signed in here.
+      </p>
     );
   }
 

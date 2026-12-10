@@ -2,10 +2,7 @@ import {
   Body,
   Controller,
   Get,
-  HttpCode,
-  HttpStatus,
   Patch,
-  Post,
   Query,
   Req,
 } from '@nestjs/common';
@@ -23,7 +20,6 @@ import type { AuthUser } from '../auth/ownership';
 import { AllowDuringPasswordReset } from '../auth/password-reset.decorator';
 import { Roles } from '../auth/roles.decorator';
 import {
-  ChangePasswordDto,
   ListTransactionsQueryDto,
   UpdateProfileDto,
 } from './account.dto';
@@ -75,30 +71,6 @@ export class AccountController {
     @Req() request: AccountRequest,
   ): Promise<Profile> {
     return this.accountService.updateProfile(
-      callerId(request),
-      body,
-      auditContext(request),
-    );
-  }
-
-  @Post('me/password')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @Roles(UserRole.ADMIN, ...WALLET_OWNERS)
-  @ApiOperation({ summary: 'Change your own password (FR-AUTH-05)' })
-  @ApiResponse({ status: 204, description: 'Password changed.' })
-  @ApiResponse({
-    status: 400,
-    description: 'CURRENT_PASSWORD_WRONG: the current password is not right.',
-  })
-  @ApiResponse({
-    status: 422,
-    description: 'VALIDATION_FAILED: the new password breaks the rules.',
-  })
-  changePassword(
-    @Body() body: ChangePasswordDto,
-    @Req() request: AccountRequest,
-  ): Promise<void> {
-    return this.accountService.changePassword(
       callerId(request),
       body,
       auditContext(request),

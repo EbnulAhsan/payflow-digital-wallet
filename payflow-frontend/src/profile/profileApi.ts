@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Role } from '../auth/types';
+import type { AuthResponse, Role } from '../auth/types';
+import { useAuth } from '../auth/useAuth';
 import { api } from '../lib/api';
 
 // Shape of PATCH /me (backend src/account/account.service.ts).
@@ -26,13 +27,20 @@ export function useUpdateProfile() {
   });
 }
 
+// POST /me/password (backend src/auth/password.controller.ts) revokes every
+// session and answers with a new one for this browser, so it stays signed in.
 export function useChangePassword() {
+  const { startSession } = useAuth();
   return useMutation({
     mutationFn: async (values: {
       currentPassword: string;
       newPassword: string;
     }) => {
-      await api.post('/me/password', values);
+      const { data } = await api.post<AuthResponse>('/me/password', values);
+      return data;
+    },
+    onSuccess: (response) => {
+      startSession(response);
     },
   });
 }

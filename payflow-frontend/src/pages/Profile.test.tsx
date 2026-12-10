@@ -17,6 +17,7 @@ const get = vi.mocked(api.get);
 const patch = vi.mocked(api.patch);
 const post = vi.mocked(api.post);
 const logout = vi.fn();
+const startSession = vi.fn();
 
 const me = {
   id: '1',
@@ -43,7 +44,7 @@ function renderProfile(role: Role = 'CUSTOMER') {
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider
-        value={{ user, status: 'authenticated', startSession: vi.fn(), logout }}
+        value={{ user, status: 'authenticated', startSession, logout }}
       >
         <MemoryRouter>
           <Profile />
@@ -163,20 +164,28 @@ describe('Profile: change password', () => {
     );
   }
 
-  it('changes the password, then offers to sign in again', async () => {
-    post.mockResolvedValue({});
+  it('changes the password and keeps this browser signed in', async () => {
+    const session = {
+      accessToken: 'new-token',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+      user: { ...me, role: 'CUSTOMER' },
+    };
+    post.mockResolvedValue({ data: session });
     renderProfile();
 
     await fill('OldPass123', 'BrandNew987', 'BrandNew987');
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Sign in again' }),
-    );
+    expect(
+      await screen.findByText(/Every other device and browser was signed out/),
+    ).toBeVisible();
     expect(post).toHaveBeenCalledWith('/me/password', {
       currentPassword: 'OldPass123',
       newPassword: 'BrandNew987',
     });
-    expect(logout).toHaveBeenCalledTimes(1);
+    // The new session from the server replaces the revoked one.
+    expect(startSession).toHaveBeenCalledWith(session);
+    expect(logout).not.toHaveBeenCalled();
   });
 
   it('never sends the confirmation field', async () => {
@@ -199,9 +208,8 @@ describe('Profile: change password', () => {
     await fill('WrongPass1', 'BrandNew987', 'BrandNew987');
 
     expect(await screen.findByText('Current password is wrong')).toBeVisible();
-    expect(
-      screen.queryByRole('button', { name: 'Sign in again' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(startSession).not.toHaveBeenCalled();
   });
 
   it('does not send when the two new passwords differ', async () => {

@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   Allow,
@@ -7,14 +7,11 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
-  Validate,
 } from 'class-validator';
-import { NotCommonBreachedPasswordConstraint } from '../auth/not-common-password.validator';
 
 export const TRANSACTION_TYPES = [
   'ALLOCATION',
@@ -95,24 +92,4 @@ export class UpdateProfileDto {
   @ApiPropertyOptional({ description: 'Not editable: 422 FIELD_IMMUTABLE' })
   @Allow()
   balance?: unknown;
-}
-
-/**
- * POST /me/password (FR-AUTH-05). The new password follows the same rules as
- * registration (8-64 characters, a letter and a digit, not a common password).
- */
-export class ChangePasswordDto {
-  @ApiProperty({ maxLength: 64 })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(64)
-  currentPassword!: string;
-
-  @ApiProperty({ minLength: 8, maxLength: 64 })
-  @IsString()
-  @MinLength(8)
-  @MaxLength(64)
-  @Matches(/(?=.*[A-Za-z])(?=.*\d)/)
-  @Validate(NotCommonBreachedPasswordConstraint)
-  newPassword!: string;
 }
