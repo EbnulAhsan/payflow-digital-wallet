@@ -25,6 +25,7 @@ const me = {
   email: 'rahim@example.com',
   role: 'CUSTOMER',
   status: 'ACTIVE',
+  mustResetPw: false,
 };
 
 function problem(status: number, code: string) {

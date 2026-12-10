@@ -6,6 +6,9 @@ export interface AuthUser {
   mobile: string;
   email: string;
   role: Role;
+  // FR-ADM-03: true until the user sets their own password; every screen but
+  // /set-password is closed until then.
+  mustResetPw: boolean;
 }
 
 // Body of POST /auth/login and POST /auth/refresh.

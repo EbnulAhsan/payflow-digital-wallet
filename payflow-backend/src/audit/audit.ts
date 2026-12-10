@@ -1,5 +1,36 @@
 import { Prisma } from '@prisma/client';
+import type { Request } from 'express';
+import { randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
+import type { AuthUser } from '../auth/ownership';
+
+/**
+ * Every action written to audit_logs (BR-16). The admin audit trail filters by
+ * these (FR-ADM-07), so a new kind of change must be added here first.
+ */
+export const AUDIT_ACTIONS = [
+  'ACCOUNT_REGISTERED',
+  'ACCOUNT_ACTIVATED',
+  'ACCOUNT_REJECTED',
+  'ACCOUNT_DEACTIVATED',
+  'ACCOUNT_REACTIVATED',
+  'ACCOUNT_UPDATED',
+  'PROFILE_UPDATED',
+  'ACCOUNT_LOCKED',
+  'AGENT_CREATED',
+  'PASSWORD_CHANGED',
+  'FUND_ALLOCATED',
+  'CASHOUT_CANCELLED',
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+/** What an audit row is about; entity_id is that table's row ID. */
+export const AUDIT_ENTITY_TYPES = [
+  'USER',
+  'TRANSACTION',
+  'CASHOUT_REQUEST',
+] as const;
+export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 
 /** Who made a change, from where, and in which request (BR-16). */
 export interface AuditContext {
@@ -9,11 +40,31 @@ export interface AuditContext {
 }
 
 export interface AuditEntry {
-  action: string;
-  entityType: string;
+  action: AuditAction;
+  entityType: AuditEntityType;
   entityId: bigint;
   before?: Prisma.InputJsonValue | null;
   after?: Prisma.InputJsonValue | null;
+}
+
+type AuditedRequest = Request & { authUser?: AuthUser; requestId?: string };
+
+/**
+ * The who, where and which-request of a change, read from the HTTP request:
+ * the signed-in user (null when nobody is signed in), the client IP, and the
+ * ID RequestIdMiddleware gave the request (also sent as X-Request-Id).
+ */
+export function auditContextFrom(
+  request: AuditedRequest,
+  actorId: bigint | null = request.authUser
+    ? BigInt(request.authUser.id)
+    : null,
+): AuditContext {
+  return {
+    actorId,
+    ipAddress: request.ip ?? null,
+    requestId: request.requestId ?? randomUUID(),
+  };
 }
 
 /**

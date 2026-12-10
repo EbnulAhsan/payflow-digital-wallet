@@ -16,6 +16,7 @@ const current = {
   email: 'rahim@example.com',
   role: UserRole.CUSTOMER,
   status: UserStatus.ACTIVE,
+  mustResetPw: false,
 };
 
 function setup(found: typeof current | null = current) {
@@ -71,6 +72,7 @@ describe('AccountService.updateProfile (FR-AUTH-04)', () => {
       email: 'new@example.com',
       role: 'CUSTOMER',
       status: 'ACTIVE',
+      mustResetPw: false,
     });
 
     expect(tx.user.update).toHaveBeenCalledWith(

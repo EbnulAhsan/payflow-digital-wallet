@@ -1,5 +1,11 @@
 import { Prisma } from '@prisma/client';
-import { normalizeIp, writeAudit } from './audit';
+import type { Request } from 'express';
+import {
+  AUDIT_ACTIONS,
+  auditContextFrom,
+  normalizeIp,
+  writeAudit,
+} from './audit';
 
 describe('writeAudit (BR-16)', () => {
   it('inserts one row with actor, action, entity, before, after, IP and request ID', async () => {
@@ -75,4 +81,37 @@ describe('normalizeIp (audit_logs.ip_address is INET)', () => {
       expect(normalizeIp(input)).toBeNull();
     },
   );
+});
+
+describe('auditContextFrom', () => {
+  it('reads the signed-in user, client IP and request ID', () => {
+    const request = {
+      authUser: { id: '9', role: 'ADMIN' },
+      ip: '::ffff:203.0.113.7',
+      requestId: '0b6c9f0e-6d1e-4c51-8a7d-2f3b9a1c4e55',
+    } as unknown as Request;
+
+    expect(auditContextFrom(request)).toEqual({
+      actorId: 9n,
+      ipAddress: '::ffff:203.0.113.7',
+      requestId: '0b6c9f0e-6d1e-4c51-8a7d-2f3b9a1c4e55',
+    });
+  });
+
+  it('takes an explicit actor, and falls back when nothing is known', () => {
+    const context = auditContextFrom({} as Request, null);
+
+    expect(context.actorId).toBeNull();
+    expect(context.ipAddress).toBeNull();
+    expect(context.requestId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(auditContextFrom({} as Request).actorId).toBeNull();
+  });
+});
+
+describe('AUDIT_ACTIONS', () => {
+  it('lists each action once', () => {
+    expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length);
+  });
 });

@@ -3,6 +3,7 @@ import { Prisma, UserRole, UserStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { type AuditContext, writeAudit } from '../audit/audit';
 import { hashPassword } from '../auth/password';
+import { requiresPasswordReset } from '../auth/password-reset.policy';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
   ChangePasswordDto,
@@ -18,6 +19,8 @@ export interface Profile {
   email: string;
   role: UserRole;
   status: UserStatus;
+  // FR-ADM-03: true only for an agent who must still set their password.
+  mustResetPw: boolean;
 }
 
 export interface WalletView {
@@ -74,7 +77,18 @@ const PROFILE_SELECT = {
   email: true,
   role: true,
   status: true,
+  mustResetPw: true,
 } satisfies Prisma.UserSelect;
+
+type ProfileRow = Prisma.UserGetPayload<{ select: typeof PROFILE_SELECT }>;
+
+function toProfile(userId: bigint, user: ProfileRow): Profile {
+  return {
+    id: userId.toString(),
+    ...user,
+    mustResetPw: requiresPasswordReset(user),
+  };
+}
 
 // Fields a user may never change (SRS 1.2: the mobile is the wallet number,
 // SRS 1.3: role, FR-ADM-08 and BR-13: balance) and the primary key.
@@ -101,7 +115,7 @@ export class AccountService {
     if (!user) {
       throw notFound('User not found');
     }
-    return { id: userId.toString(), ...user };
+    return toProfile(userId, user);
   }
 
   /**
@@ -155,7 +169,7 @@ export class AccountService {
           }
         }
         if (Object.keys(after).length === 0) {
-          return { id: userId.toString(), ...current };
+          return toProfile(userId, current);
         }
 
         const updated = await transaction.user.update({
@@ -170,7 +184,7 @@ export class AccountService {
           before,
           after,
         });
-        return { id: userId.toString(), ...updated };
+        return toProfile(userId, updated);
       });
     } catch (error) {
       throw emailTaken(error) ?? error;
