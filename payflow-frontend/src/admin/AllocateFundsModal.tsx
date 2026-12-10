@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRef } from 'react';
-import { useForm } from 'react-hook-form';
+import { useRef, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import Modal from '../components/Modal';
 import { newIdempotencyKey } from '../lib/idempotency';
 import { formatBdt } from '../lib/money';
@@ -32,7 +32,22 @@ const FIELD_ERRORS: Record<string, keyof AllocationFormValues> = {
   NOT_FOUND: 'agentId',
 };
 
-// FR-ADM-05: move simulated BDT from the treasury to an ACTIVE agent.
+// WAL-17: the admin finds an agent by name or number.
+function matches(
+  agent: { fullName: string; mobile: string },
+  search: string,
+): boolean {
+  const term = search.trim().toLowerCase();
+  return (
+    term === '' ||
+    agent.fullName.toLowerCase().includes(term) ||
+    agent.mobile.includes(term)
+  );
+}
+
+// FR-ADM-05: move simulated BDT from the treasury to an ACTIVE agent. Step 1
+// is the form, step 2 shows what will happen and asks the admin to confirm;
+// nothing is sent before that second click.
 export default function AllocateFundsModal({
   onClose,
   onDone,
@@ -42,15 +57,20 @@ export default function AllocateFundsModal({
   // FR-TXN-09: one key per distinct submission. Sending the very same values
   // again (after a timeout, say) reuses the key, so the server runs it once.
   const attempt = useRef<{ values: string; key: string } | null>(null);
+  const [search, setSearch] = useState('');
+  // Set while the confirmation step is on screen.
+  const [review, setReview] = useState<AllocationFormValues | null>(null);
   const {
     register,
     handleSubmit,
     setError,
+    control,
     formState: { errors },
   } = useForm<AllocationFormValues>({
     resolver: zodResolver(allocationSchema),
     defaultValues: { agentId: '', amount: '', note: '' },
   });
+  const selectedId = useWatch({ control, name: 'agentId' });
 
   const submit = (values: AllocationFormValues) => {
     const signature = JSON.stringify(values);
@@ -68,6 +88,8 @@ export default function AllocateFundsModal({
           const code = readProblem(error)?.code;
           const field = code ? FIELD_ERRORS[code] : undefined;
           if (field) {
+            // The mistake is in the form, so go back to it.
+            setReview(null);
             setError(field, { message: problemMessage(error) });
           }
         },
@@ -79,6 +101,83 @@ export default function AllocateFundsModal({
   const showFormError =
     allocate.isError && !(errorCode && FIELD_ERRORS[errorCode]);
   const activeAgents = agents.data ?? [];
+  // The chosen agent stays in the list even when the search no longer fits.
+  const shownAgents = activeAgents.filter(
+    (agent) => agent.id === selectedId || matches(agent, search),
+  );
+  const reviewedAgent = review
+    ? activeAgents.find((agent) => agent.id === review.agentId)
+    : undefined;
+
+  if (review) {
+    return (
+      <Modal
+        title="Allocate funds"
+        description="Check the details. This cannot be undone."
+        onClose={onClose}
+        busy={allocate.isPending}
+      >
+        <div className="space-y-4">
+          {showFormError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+            >
+              {problemMessage(allocate.error)}
+            </p>
+          )}
+
+          <p className="text-sm font-semibold text-slate-900">
+            Confirm this allocation
+          </p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <dt className="text-slate-600">Agent</dt>
+            <dd className="font-semibold text-slate-900">
+              {reviewedAgent
+                ? `${reviewedAgent.fullName} · ${reviewedAgent.mobile}`
+                : `Agent ${review.agentId}`}
+            </dd>
+            {reviewedAgent && (
+              <>
+                <dt className="text-slate-600">Float now</dt>
+                <dd className="tabular-nums text-slate-900">
+                  {formatBdt(reviewedAgent.balance ?? '0.00')}
+                </dd>
+              </>
+            )}
+            <dt className="text-slate-600">Amount</dt>
+            <dd className="tabular-nums font-semibold text-slate-900">
+              {formatBdt(review.amount)}
+            </dd>
+            <dt className="text-slate-600">Reason</dt>
+            <dd className="text-slate-900">{review.note}</dd>
+          </dl>
+
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                allocate.reset();
+                setReview(null);
+              }}
+              disabled={allocate.isPending}
+              className={secondaryButton}
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={() => submit(review)}
+              disabled={allocate.isPending}
+              className={primaryButton}
+            >
+              {allocate.isPending ? 'Allocating…' : 'Confirm allocation'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal
@@ -91,7 +190,7 @@ export default function AllocateFundsModal({
         noValidate
         onSubmit={(event) => {
           allocate.reset();
-          void handleSubmit(submit)(event);
+          void handleSubmit((values) => setReview(values))(event);
         }}
         className="space-y-4"
       >
@@ -103,6 +202,28 @@ export default function AllocateFundsModal({
             {problemMessage(allocate.error)}
           </p>
         )}
+
+        <div>
+          <label htmlFor="allocation-search" className={labelClass}>
+            Search agent by name or number
+          </label>
+          <input
+            id="allocation-search"
+            type="search"
+            autoComplete="off"
+            placeholder="e.g. Mirpur or 01811"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className={inputClass}
+          />
+          {search.trim() !== '' && !agents.isPending && (
+            <p role="status" className="mt-1 text-xs text-slate-600">
+              {shownAgents.length === 0
+                ? 'No active agent matches your search.'
+                : `${shownAgents.length} of ${activeAgents.length} agents shown.`}
+            </p>
+          )}
+        </div>
 
         <div>
           <label htmlFor="allocation-agent" className={labelClass}>
@@ -125,7 +246,7 @@ export default function AllocateFundsModal({
                   ? 'No active agents'
                   : 'Choose an agent'}
             </option>
-            {activeAgents.map((agent) => (
+            {shownAgents.map((agent) => (
               <option key={agent.id} value={agent.id}>
                 {agent.fullName} · {agent.mobile} · float{' '}
                 {formatBdt(agent.balance ?? '0.00')}
@@ -218,12 +339,8 @@ export default function AllocateFundsModal({
           >
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={allocate.isPending}
-            className={primaryButton}
-          >
-            {allocate.isPending ? 'Allocating…' : 'Allocate funds'}
+          <button type="submit" className={primaryButton}>
+            Review allocation
           </button>
         </div>
       </form>
