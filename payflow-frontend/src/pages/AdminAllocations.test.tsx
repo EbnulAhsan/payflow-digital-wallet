@@ -270,9 +270,12 @@ describe('Allocate funds dialog', () => {
       );
     }
     await userEvent.click(
-      dialog.getByRole('button', { name: 'Allocate funds' }),
+      dialog.getByRole('button', { name: 'Review allocation' }),
     );
   }
+
+  const confirm = (dialog: Awaited<ReturnType<typeof openDialog>>) =>
+    userEvent.click(dialog.getByRole('button', { name: 'Confirm allocation' }));
 
   it('lists only ACTIVE agents with their float', async () => {
     const dialog = await openDialog();
@@ -328,6 +331,7 @@ describe('Allocate funds dialog', () => {
     const loadsBefore = get.mock.calls.length;
 
     await fill(dialog, { agent: '3', amount: '100000', note: 'Opening float' });
+    await confirm(dialog);
 
     expect(post).toHaveBeenCalledWith(
       '/admin/allocations',
@@ -349,15 +353,18 @@ describe('Allocate funds dialog', () => {
     const dialog = await openDialog();
 
     await fill(dialog, { agent: '2', amount: '500', note: 'Top-up' });
+    await confirm(dialog);
     await dialog.findByRole('alert');
-    await userEvent.click(
-      dialog.getByRole('button', { name: 'Allocate funds' }),
-    );
+    // Retrying from the confirmation step sends the very same values.
+    await confirm(dialog);
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    // Going back to change a value starts a new submission.
+    await userEvent.click(dialog.getByRole('button', { name: 'Back' }));
     await userEvent.type(dialog.getByLabelText('Amount (৳)'), '0');
     await userEvent.click(
-      dialog.getByRole('button', { name: 'Allocate funds' }),
+      dialog.getByRole('button', { name: 'Review allocation' }),
     );
+    await confirm(dialog);
     await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
 
     const keys = post.mock.calls.map(
@@ -368,6 +375,80 @@ describe('Allocate funds dialog', () => {
     );
     expect(keys[0]).toBe(keys[1]);
     expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('finds an agent by name or by number', async () => {
+    const dialog = await openDialog();
+    const options = () =>
+      within(dialog.getByLabelText('Agent'))
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+
+    await userEvent.type(
+      dialog.getByLabelText('Search agent by name or number'),
+      'uttara',
+    );
+    expect(options()).toEqual([
+      'Choose an agent',
+      'Agent Uttara · 01811000002 · float ৳ 0.00',
+    ]);
+    expect(dialog.getByRole('status')).toHaveTextContent('1 of 2 agents shown');
+
+    await userEvent.clear(
+      dialog.getByLabelText('Search agent by name or number'),
+    );
+    await userEvent.type(
+      dialog.getByLabelText('Search agent by name or number'),
+      '01811000001',
+    );
+    expect(options()).toEqual([
+      'Choose an agent',
+      'Agent Mirpur · 01811000001 · float ৳ 50,000.00',
+    ]);
+  });
+
+  it('says so when no agent matches the search', async () => {
+    const dialog = await openDialog();
+
+    await userEvent.type(
+      dialog.getByLabelText('Search agent by name or number'),
+      'nobody',
+    );
+
+    expect(dialog.getByRole('status')).toHaveTextContent(
+      'No active agent matches your search.',
+    );
+  });
+
+  it('keeps the chosen agent when the search changes afterwards', async () => {
+    const dialog = await openDialog();
+
+    await userEvent.selectOptions(dialog.getByLabelText('Agent'), '3');
+    await userEvent.type(
+      dialog.getByLabelText('Search agent by name or number'),
+      'mirpur',
+    );
+
+    expect(dialog.getByLabelText('Agent')).toHaveValue('3');
+  });
+
+  it('asks the admin to confirm before anything is sent, and Back keeps the values', async () => {
+    const dialog = await openDialog();
+
+    await fill(dialog, { agent: '3', amount: '2500.5', note: 'Eid float' });
+
+    expect(post).not.toHaveBeenCalled();
+    expect(dialog.getByText('Confirm this allocation')).toBeInTheDocument();
+    expect(dialog.getByText('Agent Uttara · 01811000002')).toBeInTheDocument();
+    expect(dialog.getByText('৳ 2,500.50')).toBeInTheDocument();
+    expect(dialog.getByText('Eid float')).toBeInTheDocument();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Back' }));
+
+    expect(post).not.toHaveBeenCalled();
+    expect(dialog.getByLabelText('Agent')).toHaveValue('3');
+    expect(dialog.getByLabelText('Amount (৳)')).toHaveValue('2500.5');
+    expect(dialog.getByLabelText('Reason (required)')).toHaveValue('Eid float');
   });
 
   it('puts RECIPIENT_INACTIVE next to the agent picker', async () => {
@@ -381,6 +462,7 @@ describe('Allocate funds dialog', () => {
     const dialog = await openDialog();
 
     await fill(dialog, { agent: '2', amount: '100', note: 'x' });
+    await confirm(dialog);
 
     expect(
       await dialog.findByText(/only an ACTIVE agent can receive funds/),
