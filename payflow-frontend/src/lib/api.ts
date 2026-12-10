@@ -1,6 +1,7 @@
 import axios, { isAxiosError, type InternalAxiosRequestConfig } from 'axios';
 import {
   getAccessToken,
+  notifyPasswordResetRequired,
   notifySessionExpired,
   setAccessToken,
 } from '../auth/session';
@@ -50,6 +51,16 @@ api.interceptors.response.use(
   (response) => response,
   async (error: unknown) => {
     if (!isAxiosError(error) || !error.config) {
+      throw error;
+    }
+
+    // FR-ADM-03: the server says a new password must be set first.
+    if (
+      error.response?.status === 403 &&
+      (error.response.data as { code?: unknown } | undefined)?.code ===
+        'PASSWORD_RESET_REQUIRED'
+    ) {
+      notifyPasswordResetRequired();
       throw error;
     }
 

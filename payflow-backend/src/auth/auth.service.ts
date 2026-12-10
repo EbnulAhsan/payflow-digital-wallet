@@ -6,8 +6,10 @@ import * as argon2 from 'argon2';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { type AuditContext, writeAudit } from '../audit/audit';
 import { PrismaService } from '../prisma/prisma.service';
+import type { ChangePasswordDto } from './change-password.dto';
 import { LoginDto } from './login.dto';
 import { ARGON2_OPTIONS, hashPassword } from './password';
+import { requiresPasswordReset } from './password-reset.policy';
 import { RegisterDto } from './register.dto';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
@@ -27,6 +29,9 @@ export interface LoginResponse {
     mobile: string;
     email: string;
     role: UserRole;
+    // FR-ADM-03: true only for an admin-created agent who has not yet set
+    // their own password; always false for other roles.
+    mustResetPw: boolean;
   };
 }
 
@@ -203,7 +208,11 @@ export class AuthService implements OnModuleInit {
 
     await this.clearFailedLogins(user.id, now);
 
-    const accessToken = await this.createAccessToken(user.id, user.role);
+    const accessToken = await this.createAccessToken(
+      user.id,
+      user.role,
+      requiresPasswordReset(user),
+    );
     const refreshToken = randomBytes(32).toString('base64url');
     const refreshExpiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
     const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
@@ -228,6 +237,97 @@ export class AuthService implements OnModuleInit {
           mobile: user.mobile,
           email: user.email,
           role: user.role,
+          mustResetPw: requiresPasswordReset(user),
+        },
+      },
+      refreshToken,
+      refreshExpiresAt,
+    };
+  }
+
+  /**
+   * FR-AUTH-05 and FR-ADM-03: change the password with the current one. It
+   * clears must_reset_pw, revokes every refresh token of the user and starts
+   * one new session for this browser, so the caller carries on signed in.
+   * (The refresh cookie is only sent to /auth/*, so this endpoint cannot tell
+   * which session is "this one"; revoking all and issuing one new session has
+   * the same effect as revoking all the others.)
+   */
+  async changePassword(
+    userId: bigint,
+    body: ChangePasswordDto,
+    audit: AuditContext,
+  ): Promise<LoginResult> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw this.problem(404, 'NOT_FOUND', 'User not found');
+    }
+    if (!(await argon2.verify(user.passwordHash, body.currentPassword))) {
+      throw this.problem(
+        400,
+        'CURRENT_PASSWORD_WRONG',
+        'The current password is wrong',
+      );
+    }
+    if (await argon2.verify(user.passwordHash, body.newPassword)) {
+      throw new HttpException(
+        {
+          code: 'VALIDATION_FAILED',
+          title: 'Validation failed',
+          detail: 'Request validation failed',
+          message: [
+            'newPassword: the new password must be different from the current password',
+          ],
+        },
+        422,
+      );
+    }
+
+    const passwordHash = await hashPassword(body.newPassword);
+    const now = new Date();
+    const refreshToken = randomBytes(32).toString('base64url');
+    const refreshExpiresAt = new Date(now.getTime() + REFRESH_TOKEN_TTL_MS);
+    const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
+
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.user.update({
+        where: { id: userId },
+        data: { passwordHash, mustResetPw: false, updatedAt: now },
+      });
+      const revoked = await transaction.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await transaction.refreshToken.create({
+        data: {
+          userId,
+          familyId: randomUUID(),
+          tokenHash,
+          expiresAt: refreshExpiresAt,
+        },
+      });
+      // BR-16. The password and its hash are never written to the audit log.
+      await writeAudit(transaction, audit, {
+        action: 'PASSWORD_CHANGED',
+        entityType: 'USER',
+        entityId: userId,
+        before: { mustResetPw: requiresPasswordReset(user) },
+        after: { mustResetPw: false, revokedSessions: revoked.count },
+      });
+    });
+
+    return {
+      response: {
+        accessToken: await this.createAccessToken(user.id, user.role, false),
+        tokenType: 'Bearer',
+        expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+        user: {
+          id: user.id.toString(),
+          fullName: user.fullName,
+          mobile: user.mobile,
+          email: user.email,
+          role: user.role,
+          mustResetPw: false,
         },
       },
       refreshToken,
@@ -437,6 +537,7 @@ export class AuthService implements OnModuleInit {
         accessToken: await this.createAccessToken(
           rotated.user.id,
           rotated.user.role,
+          requiresPasswordReset(rotated.user),
         ),
         tokenType: 'Bearer',
         expiresIn: ACCESS_TOKEN_TTL_SECONDS,
@@ -446,6 +547,7 @@ export class AuthService implements OnModuleInit {
           mobile: rotated.user.mobile,
           email: rotated.user.email,
           role: rotated.user.role,
+          mustResetPw: requiresPasswordReset(rotated.user),
         },
       },
       refreshToken: rotated.refreshToken,
@@ -468,6 +570,7 @@ export class AuthService implements OnModuleInit {
   private async createAccessToken(
     userId: bigint,
     role: UserRole,
+    mustResetPw: boolean,
   ): Promise<string> {
     const jwtSecret = this.configService.get<string>('JWT_ACCESS_SECRET');
     if (!jwtSecret || Buffer.byteLength(jwtSecret, 'utf8') < 32) {
@@ -475,7 +578,9 @@ export class AuthService implements OnModuleInit {
     }
 
     return this.jwtService.signAsync(
-      { role },
+      // mustResetPw tells clients the state at once; JwtAuthGuard still reads
+      // the database, so the claim never grants access on its own.
+      { role, mustResetPw },
       {
         algorithm: 'HS256',
         expiresIn: '15m',

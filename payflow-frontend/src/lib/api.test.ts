@@ -61,6 +61,7 @@ const refreshReply = (accessToken: string): FakeReply => ({
       mobile: '01711000001',
       email: 'rahim@example.com',
       role: 'CUSTOMER',
+      mustResetPw: false,
     },
   } satisfies AuthResponse,
 });
@@ -193,5 +194,33 @@ describe('authenticated API client', () => {
       });
       expect(refreshCalls()).toHaveLength(0);
     });
+  });
+});
+
+describe('first-login password reset (FR-ADM-03)', () => {
+  it('reports 403 PASSWORD_RESET_REQUIRED without trying a refresh', async () => {
+    const listener = vi.fn();
+    const stop = session.onPasswordResetRequired(listener);
+    respond = () => ({
+      status: 403,
+      data: { status: 403, code: 'PASSWORD_RESET_REQUIRED' },
+    });
+
+    await expect(api.get('/wallet')).rejects.toBeInstanceOf(AxiosError);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(refreshCalls()).toHaveLength(0);
+    stop();
+  });
+
+  it('ignores other 403 answers', async () => {
+    const listener = vi.fn();
+    const stop = session.onPasswordResetRequired(listener);
+    respond = () => ({ status: 403, data: { code: 'FORBIDDEN_ROLE' } });
+
+    await expect(api.get('/admin/users')).rejects.toBeInstanceOf(AxiosError);
+
+    expect(listener).not.toHaveBeenCalled();
+    stop();
   });
 });

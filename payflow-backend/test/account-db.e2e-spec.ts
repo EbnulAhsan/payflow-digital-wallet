@@ -89,24 +89,47 @@ describeWithDb('account read endpoints against PostgreSQL', () => {
       JOIN users u ON u.id = w.user_id
       WHERE u.status = 'ACTIVE'
       LIMIT 1`;
-    const seeded = await tokenFor(entry[0].userId);
-
-    const all = await get('/transactions?size=100', seeded).expect(200);
-    expect(all.body.total).toBeGreaterThan(0);
-    const times = all.body.items.map((item: { createdAt: string }) =>
-      Date.parse(item.createdAt),
-    );
-    expect(times).toEqual([...times].sort((a, b) => b - a));
-    expect(all.body.items[0]).toMatchObject({
-      amount: expect.stringMatching(/^\d+\.\d{2}$/),
-      direction: expect.stringMatching(/^(IN|OUT)$/),
+    const userId = entry[0].userId;
+    // Seeded accounts must set a new password first (must_reset_pw, FR-ADM-03),
+    // which would answer 403 here. This test is about reading the ledger, so
+    // it treats the user as having done that, and puts the flag back after.
+    const { mustResetPw } = await prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { mustResetPw: true },
     });
+    await prisma.user.update({
+      where: { id: userId },
+      data: { mustResetPw: false },
+    });
+    try {
+      const seeded = await tokenFor(userId);
 
-    const type = all.body.items[0].type as string;
-    const filtered = await get(`/transactions?type=${type}`, seeded).expect(200);
-    expect(
-      filtered.body.items.every((item: { type: string }) => item.type === type),
-    ).toBe(true);
+      const all = await get('/transactions?size=100', seeded).expect(200);
+      expect(all.body.total).toBeGreaterThan(0);
+      const times = all.body.items.map((item: { createdAt: string }) =>
+        Date.parse(item.createdAt),
+      );
+      expect(times).toEqual([...times].sort((a, b) => b - a));
+      expect(all.body.items[0]).toMatchObject({
+        amount: expect.stringMatching(/^\d+\.\d{2}$/),
+        direction: expect.stringMatching(/^(IN|OUT)$/),
+      });
+
+      const type = all.body.items[0].type as string;
+      const filtered = await get(`/transactions?type=${type}`, seeded).expect(
+        200,
+      );
+      expect(
+        filtered.body.items.every(
+          (item: { type: string }) => item.type === type,
+        ),
+      ).toBe(true);
+    } finally {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { mustResetPw },
+      });
+    }
   });
 
   it('rejects an invalid page size and a request without a token', async () => {
