@@ -33,3 +33,31 @@ export function parseAmount(value: unknown): string {
   }
   return `${whole}.${fraction}`;
 }
+
+// FR-TXN-07: the SRS default limits (Q4) for every type except allocation.
+export const MIN_AMOUNT = '10.00';
+export const MAX_AMOUNT = '25000.00';
+
+/** Takes the canonical string from parseAmount(). */
+export function checkLimits(amount: string): void {
+  // Compared as whole poisha, so no float is involved.
+  const poisha = (value: string) => BigInt(value.replace('.', ''));
+  if (poisha(amount) < poisha(MIN_AMOUNT)) {
+    throw problem(
+      422,
+      'AMOUNT_BELOW_MIN',
+      'Amount below the minimum',
+      `The smallest amount is ${MIN_AMOUNT} BDT`,
+      [`amount: must be at least ${MIN_AMOUNT}`],
+    );
+  }
+  if (poisha(amount) > poisha(MAX_AMOUNT)) {
+    throw problem(
+      422,
+      'AMOUNT_ABOVE_MAX',
+      'Amount above the maximum',
+      `The largest amount is ${MAX_AMOUNT} BDT`,
+      [`amount: must be at most ${MAX_AMOUNT}`],
+    );
+  }
+}

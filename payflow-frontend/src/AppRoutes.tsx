@@ -7,6 +7,7 @@ import AdminAllocations from './pages/AdminAllocations';
 import AdminAudit from './pages/AdminAudit';
 import AdminUserDetail from './pages/AdminUserDetail';
 import AdminUsers from './pages/AdminUsers';
+import CashIn from './pages/CashIn';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import NoAccess from './pages/NoAccess';
@@ -22,6 +23,8 @@ function screenFor(path: string) {
       return <Dashboard />;
     case '/profile':
       return <Profile />;
+    case '/agent/cash-in':
+      return <CashIn />;
     case '/admin/users':
       return <AdminUsers />;
     case '/admin/agents':
