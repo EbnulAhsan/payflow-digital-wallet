@@ -11,6 +11,7 @@ import { problemMessage, readProblem } from '../lib/problem';
 import { setPasswordSchema, type SetPasswordFormValues } from '../schemas/auth';
 import Blobs from '../components/Blobs';
 import ThemeToggle from '../components/ThemeToggle';
+import WalletMark from '../components/WalletMark';
 
 const inputClass =
   'w-full rounded-lg border border-slate-300 py-2.5 pl-4 pr-20 text-sm text-slate-900 transition-colors focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600 aria-[invalid=true]:border-rose-600';
@@ -86,11 +87,8 @@ export default function SetPassword() {
       </div>
       <main className="pf-panel pf-rise pf-above w-full max-w-[440px] !p-7 sm:!p-8">
         <div className="mb-6 text-center">
-          <span
-            className="pf-logo-tile mb-4 !h-12 !w-12 !rounded-xl !text-base"
-            aria-hidden="true"
-          >
-            PF
+          <span className="mb-3 inline-flex" aria-hidden="true">
+            <WalletMark size={56} />
           </span>
           <h1 className="pf-page-title !text-[28px]">Set a new password</h1>
           <p className="mt-1 text-sm text-slate-600">

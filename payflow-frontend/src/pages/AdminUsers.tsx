@@ -133,8 +133,15 @@ export default function AdminUsers({ fixedRole }: AdminUsersProps) {
     null;
 
   // FR-ADM-01, FR-ADM-02: the one status change that fits the account.
-  const renderActions = (user: UserSummary) => (
-    <div className="flex flex-wrap items-center gap-2">
+  // In the table the buttons stack, so the Action column stays narrow.
+  const renderActions = (user: UserSummary, stacked = false) => (
+    <div
+      className={
+        stacked
+          ? 'flex flex-col items-stretch gap-2 [&>*]:justify-center'
+          : 'flex flex-wrap items-center gap-2'
+      }
+    >
       <Link
         to={`/admin/users/${user.id}`}
         aria-label={`View or edit ${user.fullName}`}
@@ -345,8 +352,9 @@ export default function AdminUsers({ fixedRole }: AdminUsersProps) {
           </p>
         ) : page ? (
           <>
-            {/* Phones (360 px and up): one card per user. */}
-            <ul className="divide-y divide-slate-200 md:hidden">
+            {/* Up to 1280 px (phones, tablets, small laptops with the
+                sidebar): one card per user, so nothing scrolls sideways. */}
+            <ul className="divide-y divide-slate-200 xl:hidden">
               {page.items.map((user) => (
                 <li key={user.id} className="space-y-2 px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
@@ -361,7 +369,7 @@ export default function AdminUsers({ fixedRole }: AdminUsersProps) {
                     </div>
                     <StatusBadge status={user.status} />
                   </div>
-                  <dl className="grid grid-cols-2 gap-x-3 text-xs">
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs sm:grid-cols-[auto_1fr_auto_1fr] sm:gap-x-6">
                     <dt className="text-slate-600">Phone</dt>
                     <dd className="text-slate-900">{user.mobile}</dd>
                     <dt className="text-slate-600">Balance (BDT)</dt>
@@ -383,9 +391,9 @@ export default function AdminUsers({ fixedRole }: AdminUsersProps) {
               ))}
             </ul>
 
-            {/* Tablets and desktops: a table. */}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="min-w-full text-left text-sm">
+            {/* Wide screens: a table that fits the width; long values wrap. */}
+            <div className="hidden xl:block">
+              <table className="w-full text-left text-sm">
                 <caption className="sr-only">
                   {title}, page {page.page} of {Math.max(page.totalPages, 1)}
                 </caption>
@@ -404,7 +412,7 @@ export default function AdminUsers({ fixedRole }: AdminUsersProps) {
                       <th
                         key={column}
                         scope="col"
-                        className={`whitespace-nowrap px-4 py-3 ${column === 'Balance (BDT)' ? 'text-right' : ''}`}
+                        className={`px-3 py-3 align-bottom ${column === 'Balance (BDT)' ? 'text-right' : ''}`}
                       >
                         {column}
                       </th>
@@ -414,23 +422,27 @@ export default function AdminUsers({ fixedRole }: AdminUsersProps) {
                 <tbody className="divide-y divide-slate-200">
                   {page.items.map((user) => (
                     <tr key={user.id}>
-                      <td className="px-4 py-3 font-semibold text-slate-900">
+                      <td className="px-3 py-3 font-semibold text-slate-900">
                         <span className="flex items-center gap-3">
                           <Initials name={user.fullName} />
-                          {user.fullName}
+                          <span className="min-w-[7rem] break-words">
+                            {user.fullName}
+                          </span>
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-slate-700">{user.email}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-900">
+                      <td className="min-w-[13rem] px-3 py-3 text-slate-700 [overflow-wrap:anywhere]">
+                        {user.email}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-slate-900">
                         {user.mobile}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-900">
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-900">
                         {balanceOf(user)}
                       </td>
-                      <td className="px-4 py-3 text-slate-900">
+                      <td className="px-3 py-3 text-slate-900">
                         {ROLE_LABEL[user.role]}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <StatusBadge status={user.status} />
                         {user.statusReason && (
                           <p className="mt-1 max-w-[14rem] text-xs text-slate-700">
@@ -438,10 +450,12 @@ export default function AdminUsers({ fixedRole }: AdminUsersProps) {
                           </p>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-900">
+                      <td className="whitespace-nowrap px-3 py-3 text-slate-900">
                         {dhakaDate.format(new Date(user.createdAt))}
                       </td>
-                      <td className="px-4 py-3">{renderActions(user)}</td>
+                      <td className="w-[1%] px-3 py-3">
+                        {renderActions(user, true)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

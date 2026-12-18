@@ -37,7 +37,6 @@ export default function RoleScreen() {
       <header className="pf-rise">
         <h1 className="pf-page-title">{spec.title}</h1>
         <p className="pf-text-2 mt-2 text-[15px]">{spec.summary}</p>
-        <p className="pf-badge mt-3 !text-xs">Requirement: {spec.fr}</p>
       </header>
 
       {pathname === '/admin' && (
