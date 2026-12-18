@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Blobs from './Blobs';
 import Icon from './Icon';
 import Logo from './Logo';
+import WalletMark from './WalletMark';
 import ThemeToggle from './ThemeToggle';
 
 // Frame for the public pages (landing, sign in, register): blob background
@@ -63,11 +64,8 @@ export function AuthCard({
     <main className="pf-container flex min-h-[calc(100vh-80px)] items-start justify-center pb-12 pt-4 sm:items-center">
       <div className="pf-panel pf-rise w-full max-w-[440px] !p-7 sm:!p-8">
         <div className="mb-7 text-center">
-          <span
-            className="pf-logo-tile mb-4 !h-12 !w-12 !rounded-xl !text-base"
-            aria-hidden="true"
-          >
-            PF
+          <span className="mb-3 inline-flex" aria-hidden="true">
+            <WalletMark size={56} />
           </span>
           <h1 className="pf-page-title !text-[28px]">{title}</h1>
           <p className="pf-muted mt-1.5 text-[15px]">{subtitle}</p>

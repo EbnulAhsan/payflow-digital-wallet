@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import WalletMark from './WalletMark';
 
 const WORD = 'PayFlow';
 
@@ -7,8 +8,8 @@ const WORD = 'PayFlow';
 export default function Logo({ to = '/' }: { to?: string }) {
   return (
     <Link to={to} className="pf-logo" aria-label="PayFlow home">
-      <span className="pf-logo-tile" aria-hidden="true">
-        PF
+      <span className="pf-logo-tile pf-logo-mark" aria-hidden="true">
+        <WalletMark size={36} />
       </span>
       <span className="pf-logo-word" aria-hidden="true">
         {[...WORD].map((letter, i) => (

@@ -16,11 +16,7 @@ export default function Landing() {
     <PublicLayout page="landing">
       <main className="pf-container grid min-h-[calc(100vh-80px)] items-center gap-12 pb-16 pt-6 lg:grid-cols-[1.1fr_1fr]">
         <section>
-          <span className="pf-badge pf-rise">
-            <Icon name="shield-check" size={16} />
-            Group 2 Enterprise Wallet · v1.0
-          </span>
-          <h1 className="pf-display pf-rise pf-rise-1 mt-6 text-[40px] leading-[1.05] text-pf-text sm:text-[56px] lg:text-[64px]">
+          <h1 className="pf-display pf-rise pf-rise-1 text-[40px] leading-[1.05] text-pf-text sm:text-[56px] lg:text-[64px]">
             The wallet that
             <br />
             <span className="pf-grad-text">keeps up with you.</span>

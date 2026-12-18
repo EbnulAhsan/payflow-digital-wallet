@@ -10,7 +10,8 @@ export class LoginPage {
   constructor(page: Page) {
     this.page = page;
     this.idInput = page.getByLabel(/mobile or email/i);
-    this.passwordInput = page.getByLabel(/password/i);
+    // Exact: the eye button next to the field is labelled "Show password".
+    this.passwordInput = page.getByLabel('Password', { exact: true });
     this.signInButton = page.getByRole('button', { name: /sign in/i });
     this.errorMessage = page.getByText(/invalid credentials/i);
   }
