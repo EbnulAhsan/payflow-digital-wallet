@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
@@ -6,13 +6,11 @@ import { isAxiosError } from 'axios';
 import type { AuthResponse } from '../auth/types';
 import { canAccess, HOME_PATH } from '../auth/roleAccess';
 import { useAuth } from '../auth/useAuth';
+import Icon from '../components/Icon';
+import PasswordField from '../components/PasswordField';
+import PublicLayout, { AuthCard } from '../components/PublicLayout';
 import { api } from '../lib/api';
 import { loginSchema, type LoginFormValues } from '../schemas/auth';
-
-const inputClass =
-  'w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 transition-colors focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600';
-const labelClass =
-  'block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-2';
 
 // SRS FR-AUTH-02: unknown mobile and wrong password both return 401
 // "Invalid credentials", so the UI shows one message for every login failure.
@@ -70,20 +68,11 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl border border-slate-100">
-        <div className="text-center mb-8">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold text-xl mb-3 shadow-md shadow-indigo-200">
-            PF
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            PayFlow Digital Wallet
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Sign in to access your wallet
-          </p>
-        </div>
-
+    <PublicLayout page="signin">
+      <AuthCard
+        title="Welcome back"
+        subtitle="Sign in to access your PayFlow wallet"
+      >
         <form
           onSubmit={(event) => {
             // Clear the previous server error on every new submit, so it
@@ -95,17 +84,14 @@ export default function Login() {
           className="space-y-5"
         >
           {login.isError && (
-            <div
-              role="alert"
-              data-testid="login-error"
-              className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-            >
-              {loginErrorMessage(login.error)}
+            <div role="alert" data-testid="login-error" className="pf-alert">
+              <Icon name="alert" className="mt-0.5" />
+              <span>{loginErrorMessage(login.error)}</span>
             </div>
           )}
 
           <div>
-            <label htmlFor="identifier" className={labelClass}>
+            <label htmlFor="identifier" className="pf-label">
               Mobile or Email
             </label>
             <input
@@ -117,14 +103,14 @@ export default function Login() {
               aria-describedby={
                 errors.identifier ? 'identifier-error' : undefined
               }
-              className={inputClass}
+              className="pf-input"
               {...register('identifier')}
             />
             {errors.identifier && (
               <p
                 id="identifier-error"
                 data-testid="identifier-error"
-                className="mt-1 text-xs text-rose-600"
+                className="pf-error"
               >
                 {errors.identifier.message}
               </p>
@@ -132,24 +118,22 @@ export default function Login() {
           </div>
 
           <div>
-            <label htmlFor="password" className={labelClass}>
+            <label htmlFor="password" className="pf-label">
               Password
             </label>
-            <input
+            <PasswordField
               id="password"
-              type="password"
               autoComplete="current-password"
               placeholder="••••••••"
               aria-invalid={errors.password ? 'true' : 'false'}
               aria-describedby={errors.password ? 'password-error' : undefined}
-              className={inputClass}
               {...register('password')}
             />
             {errors.password && (
               <p
                 id="password-error"
                 data-testid="password-error"
-                className="mt-1 text-xs text-rose-600"
+                className="pf-error"
               >
                 {errors.password.message}
               </p>
@@ -159,16 +143,22 @@ export default function Login() {
           <button
             type="submit"
             disabled={login.isPending}
-            className="w-full rounded-lg bg-indigo-600 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition-all hover:bg-indigo-700 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            className="pf-btn pf-btn-primary pf-btn-block"
           >
             {login.isPending ? 'Signing in…' : 'Sign In'}
+            <span className="pf-btn-arrow" aria-hidden="true">
+              <Icon name="arrow-up-right" />
+            </span>
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-500">
-          PayFlow v1.0 • Group 2 Enterprise Wallet
+        <p className="pf-text-2 mt-6 text-center text-sm">
+          Don&apos;t have an account?{' '}
+          <Link to="/register" className="pf-link">
+            Create an account
+          </Link>
         </p>
-      </div>
-    </div>
+      </AuthCard>
+    </PublicLayout>
   );
 }

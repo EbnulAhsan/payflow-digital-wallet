@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import RequireAuth from './auth/RequireAuth';
 import RequireRole from './auth/RequireRole';
 import { NAV_ITEMS, SET_PASSWORD_PATH } from './auth/roleAccess';
@@ -9,6 +9,7 @@ import AdminUserDetail from './pages/AdminUserDetail';
 import AdminUsers from './pages/AdminUsers';
 import CashIn from './pages/CashIn';
 import Dashboard from './pages/Dashboard';
+import Landing from './pages/Landing';
 import Login from './pages/Login';
 import NoAccess from './pages/NoAccess';
 import Profile from './pages/Profile';
@@ -25,10 +26,12 @@ function screenFor(path: string) {
       return <Profile />;
     case '/agent/cash-in':
       return <CashIn />;
+    // Distinct keys: moving between Users and Agents must start a fresh
+    // screen, or React keeps the previous screen's role filter.
     case '/admin/users':
-      return <AdminUsers />;
+      return <AdminUsers key="users" />;
     case '/admin/agents':
-      return <AdminUsers fixedRole="AGENT" />;
+      return <AdminUsers key="agents" fixedRole="AGENT" />;
     case '/admin/allocations':
       return <AdminAllocations />;
     case '/admin/audit':
@@ -42,7 +45,7 @@ function screenFor(path: string) {
 export default function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<RequireAuth />}>

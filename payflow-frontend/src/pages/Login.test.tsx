@@ -48,7 +48,7 @@ async function fillAndSubmit(identifier: string, password: string) {
     await user.type(screen.getByLabelText(/mobile or email/i), identifier);
   }
   if (password) {
-    await user.type(screen.getByLabelText(/password/i), password);
+    await user.type(screen.getByLabelText(/^password$/i), password);
   }
   await user.click(screen.getByRole('button', { name: /sign in/i }));
 }

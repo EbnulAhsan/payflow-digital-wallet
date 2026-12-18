@@ -9,6 +9,8 @@ import { useAuth } from '../auth/useAuth';
 import { api } from '../lib/api';
 import { problemMessage, readProblem } from '../lib/problem';
 import { setPasswordSchema, type SetPasswordFormValues } from '../schemas/auth';
+import Blobs from '../components/Blobs';
+import ThemeToggle from '../components/ThemeToggle';
 
 const inputClass =
   'w-full rounded-lg border border-slate-300 py-2.5 pl-4 pr-20 text-sm text-slate-900 transition-colors focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600 aria-[invalid=true]:border-rose-600';
@@ -77,15 +79,20 @@ export default function SetPassword() {
     readProblem(change.error)?.code !== 'CURRENT_PASSWORD_WRONG';
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-      <main className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-6 shadow-xl sm:p-8">
+    <div className="pf-app flex items-center justify-center p-4">
+      <Blobs />
+      <div className="pf-above absolute right-4 top-4">
+        <ThemeToggle />
+      </div>
+      <main className="pf-panel pf-rise pf-above w-full max-w-[440px] !p-7 sm:!p-8">
         <div className="mb-6 text-center">
-          <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-xl font-bold text-white shadow-md shadow-indigo-200">
+          <span
+            className="pf-logo-tile mb-4 !h-12 !w-12 !rounded-xl !text-base"
+            aria-hidden="true"
+          >
             PF
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Set a new password
-          </h1>
+          </span>
+          <h1 className="pf-page-title !text-[28px]">Set a new password</h1>
           <p className="mt-1 text-sm text-slate-600">
             Signed in as {user.fullName}
           </p>

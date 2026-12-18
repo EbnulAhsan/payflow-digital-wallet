@@ -3,7 +3,8 @@ import { secondaryButton } from '../admin/formStyles';
 import { dhakaDateTime } from '../admin/userStatus';
 import { formatBdt } from '../lib/money';
 import { TYPE_LABEL, signedAmount } from './labels';
-import { LoadError, Skeleton } from './QueryStates';
+import { EmptyState, LoadError, Skeleton } from './QueryStates';
+import TxnStatusPill from './TxnStatusPill';
 import {
   useTransactions,
   type Party,
@@ -30,6 +31,28 @@ const CELL: Record<string, (row: Transaction) => string> = {
     row.balanceAfter === null ? '—' : formatBdt(row.balanceAfter),
 };
 
+const RIGHT_ALIGNED = new Set(['Amount', 'Balance after']);
+
+function amountColor(row: Transaction) {
+  if (row.status !== 'COMPLETED') return 'text-pf-text';
+  return row.direction === 'IN' ? 'pf-amount-in' : 'text-pf-text';
+}
+
+function Cell({ column, row }: { column: string; row: Transaction }) {
+  if (column === 'Status') return <TxnStatusPill status={row.status} />;
+  if (column === 'Reference')
+    return <span className="font-mono text-xs">{row.reference}</span>;
+  if (column === 'Amount')
+    return (
+      <span className={`pf-amount ${amountColor(row)}`}>
+        {CELL.Amount(row)}
+      </span>
+    );
+  if (column === 'Balance after')
+    return <span className="tabular-nums">{CELL[column](row)}</span>;
+  return <>{CELL[column](row)}</>;
+}
+
 // FR-HIS-01: the caller's own transactions, newest first.
 export default function TransactionTable({
   title,
@@ -45,16 +68,17 @@ export default function TransactionTable({
   const data = history.data;
 
   return (
-    <section
-      aria-busy={history.isFetching}
-      className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"
-    >
+    <section aria-busy={history.isFetching} className="pf-table-wrap">
       <table className="min-w-full text-left text-sm">
         <caption className="sr-only">{title}</caption>
         <thead className="bg-slate-50 text-xs uppercase text-slate-700">
           <tr>
             {columns.map((column) => (
-              <th key={column} scope="col" className="px-4 py-3">
+              <th
+                key={column}
+                scope="col"
+                className={`px-4 py-3 font-semibold tracking-wider ${RIGHT_ALIGNED.has(column) ? 'text-right' : ''}`}
+              >
                 {column}
               </th>
             ))}
@@ -62,10 +86,16 @@ export default function TransactionTable({
         </thead>
         <tbody className="divide-y divide-slate-100">
           {data?.items.map((row) => (
-            <tr key={row.reference}>
+            <tr
+              key={row.reference}
+              className="transition-colors hover:bg-slate-50"
+            >
               {columns.map((column) => (
-                <td key={column} className="whitespace-nowrap px-4 py-3">
-                  {CELL[column](row)}
+                <td
+                  key={column}
+                  className={`whitespace-nowrap px-4 py-3 ${RIGHT_ALIGNED.has(column) ? 'text-right' : ''}`}
+                >
+                  <Cell column={column} row={row} />
                 </td>
               ))}
             </tr>
@@ -86,9 +116,7 @@ export default function TransactionTable({
           <Skeleton className="h-4 w-2/3" />
         </div>
       ) : data.items.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-slate-600">
-          No transactions yet.
-        </p>
+        <EmptyState text="No transactions yet." />
       ) : data.totalPages > 1 ? (
         <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-700">
           <button

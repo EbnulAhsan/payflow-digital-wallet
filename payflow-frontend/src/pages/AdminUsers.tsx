@@ -5,6 +5,7 @@ import DeactivateUserModal from '../admin/DeactivateUserModal';
 import StatusBadge from '../admin/StatusBadge';
 import { STATUSES, STATUS_LABEL, dhakaDate } from '../admin/userStatus';
 import {
+  dangerButton,
   focusRing,
   inputClass,
   labelClass,
@@ -37,6 +38,25 @@ type Dialog =
 const canActivate = (user: UserSummary) =>
   user.status === 'PENDING' &&
   (user.role === 'CUSTOMER' || user.role === 'MERCHANT');
+
+// Avatar badge with up to two initials; decorative, the name sits next to it.
+function Initials({ name }: { name: string }) {
+  const letters = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toUpperCase())
+    .join('');
+  return (
+    <span
+      aria-hidden="true"
+      className="pf-avatar !h-9 !w-9 !cursor-default !text-[11px]"
+    >
+      {letters}
+    </span>
+  );
+}
+
 // FR-ADM-02: any non-admin account.
 const canDeactivate = (user: UserSummary) =>
   user.status === 'ACTIVE' && user.role !== 'ADMIN';
@@ -150,7 +170,7 @@ export default function AdminUsers({ fixedRole }: AdminUsersProps) {
           onClick={() => setDialog({ kind: 'deactivate', user })}
           disabled={disabled}
           aria-label={`Deactivate ${user.fullName}`}
-          className={`rounded-lg border border-rose-700 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
+          className={`${dangerButton} px-3 py-1.5 text-xs`}
         >
           Deactivate
         </button>
@@ -330,7 +350,8 @@ export default function AdminUsers({ fixedRole }: AdminUsersProps) {
               {page.items.map((user) => (
                 <li key={user.id} className="space-y-2 px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                    <Initials name={user.fullName} />
+                    <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-slate-900">
                         {user.fullName}
                       </p>
@@ -368,7 +389,7 @@ export default function AdminUsers({ fixedRole }: AdminUsersProps) {
                 <caption className="sr-only">
                   {title}, page {page.page} of {Math.max(page.totalPages, 1)}
                 </caption>
-                <thead className="bg-slate-50 text-xs uppercase text-slate-700">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-700">
                   <tr>
                     {[
                       'Name',
@@ -394,7 +415,10 @@ export default function AdminUsers({ fixedRole }: AdminUsersProps) {
                   {page.items.map((user) => (
                     <tr key={user.id}>
                       <td className="px-4 py-3 font-semibold text-slate-900">
-                        {user.fullName}
+                        <span className="flex items-center gap-3">
+                          <Initials name={user.fullName} />
+                          {user.fullName}
+                        </span>
                       </td>
                       <td className="px-4 py-3 text-slate-700">{user.email}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-900">

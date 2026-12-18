@@ -48,8 +48,8 @@ describe('customer dashboard', () => {
     renderDashboard();
 
     expect(await screen.findByText('৳ 0.00')).toBeInTheDocument();
-    expect(await screen.findByText('Account: Nadia Islam')).toBeInTheDocument();
-    expect(screen.getByText('Wallet: 01911222333')).toBeInTheDocument();
+    expect(await screen.findByText('Nadia Islam')).toBeInTheDocument();
+    expect(screen.getByText('•••• 2333')).toBeInTheDocument();
     expect(await screen.findByText('No transactions yet.')).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith(
       '/transactions',
