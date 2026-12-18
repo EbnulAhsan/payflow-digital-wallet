@@ -183,6 +183,30 @@ describe('role-based navigation', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
   });
+
+  it('lists only agents on Agents and every role on Users, whichever opens first', async () => {
+    refresh.mockResolvedValue(sessionFor('ADMIN'));
+    renderAt('/admin/users');
+    // The role filter sent with the latest GET /admin/users.
+    const lastRole = () => {
+      const config = vi
+        .mocked(api.get)
+        .mock.calls.filter(([url]) => url === '/admin/users')
+        .at(-1)?.[1] as { params?: { role?: string } } | undefined;
+      return config?.params?.role;
+    };
+
+    await screen.findByRole('heading', { name: 'Users' });
+    expect(lastRole()).toBeUndefined();
+
+    await userEvent.click(menu().getByRole('link', { name: 'Agents' }));
+    await screen.findByRole('heading', { name: 'Agents' });
+    expect(lastRole()).toBe('AGENT');
+
+    await userEvent.click(menu().getByRole('link', { name: 'Users' }));
+    await screen.findByRole('heading', { name: 'Users' });
+    expect(lastRole()).toBeUndefined();
+  }, 20_000);
 });
 
 describe('first-login password reset (FR-ADM-03)', () => {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Icon from './Icon';
 
 // A short success message that announces itself and fades after 6 s.
 export default function Toast({ text }: { text: string }) {
@@ -12,17 +13,21 @@ export default function Toast({ text }: { text: string }) {
   if (!visible) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-16 z-20 flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-20 z-40 flex justify-center px-4">
       <div
         role="status"
-        className="pointer-events-auto flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 shadow-lg"
+        aria-live="polite"
+        className="pf-toast pf-rise pointer-events-auto max-w-md"
       >
-        <span>{text}</span>
+        <span className="pf-toast-icon pf-tone-success">
+          <Icon name="check" size={18} />
+        </span>
+        <span className="text-sm font-semibold">{text}</span>
         <button
           type="button"
           onClick={() => setVisible(false)}
           aria-label="Dismiss message"
-          className="rounded px-1 font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-700"
+          className="pf-eye !static !h-9 !w-9 !translate-y-0"
         >
           ×
         </button>

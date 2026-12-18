@@ -7,6 +7,7 @@ import {
   primaryButton,
 } from '../admin/formStyles';
 import { useAuth } from '../auth/useAuth';
+import PasswordField from '../components/PasswordField';
 import { problemMessage, readProblem } from '../lib/problem';
 import { useChangePassword, useUpdateProfile } from '../profile/profileApi';
 import {
@@ -199,12 +200,13 @@ function PasswordForm() {
         <label htmlFor="currentPassword" className={labelClass}>
           Current password
         </label>
-        <input
+        <PasswordField
           id="currentPassword"
-          type="password"
           autoComplete="current-password"
           aria-invalid={errors.currentPassword ? 'true' : 'false'}
-          className={inputClass}
+          className="pf-input pf-input-compact"
+          containerClassName="mt-2"
+          toggleLabel="current password"
           {...register('currentPassword')}
         />
         {errors.currentPassword && (
@@ -216,12 +218,13 @@ function PasswordForm() {
         <label htmlFor="newPassword" className={labelClass}>
           New password
         </label>
-        <input
+        <PasswordField
           id="newPassword"
-          type="password"
           autoComplete="new-password"
           aria-invalid={errors.newPassword ? 'true' : 'false'}
-          className={inputClass}
+          className="pf-input pf-input-compact"
+          containerClassName="mt-2"
+          toggleLabel="new password"
           {...register('newPassword')}
         />
         <p className="mt-1 text-xs text-slate-600">
@@ -236,12 +239,13 @@ function PasswordForm() {
         <label htmlFor="confirmPassword" className={labelClass}>
           Confirm new password
         </label>
-        <input
+        <PasswordField
           id="confirmPassword"
-          type="password"
           autoComplete="new-password"
           aria-invalid={errors.confirmPassword ? 'true' : 'false'}
-          className={inputClass}
+          className="pf-input pf-input-compact"
+          containerClassName="mt-2"
+          toggleLabel="confirm new password"
           {...register('confirmPassword')}
         />
         {errors.confirmPassword && (
@@ -273,7 +277,7 @@ export default function Profile() {
 
       {hasWallet && (
         <BalanceCard label="Wallet balance">
-          <div className="mt-6 border-t border-indigo-700/60 pt-4 text-xs text-indigo-200">
+          <div className="mt-6 border-t border-white/30 pt-4 text-xs text-white/85">
             {me.data ? (
               <span>Wallet number: {me.data.mobile}</span>
             ) : me.isError ? (
