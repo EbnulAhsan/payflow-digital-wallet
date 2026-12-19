@@ -47,6 +47,9 @@ async function fillAndReview(number = '01711000001', amount = '5000') {
     </QueryClientProvider>,
   );
   await user.type(screen.getByLabelText('Customer wallet number'), number);
+  if (/^01[3-9]\d{8}$/.test(number)) {
+    await screen.findByText(/Customer: Rahim U\*\*\*/);
+  }
   await user.type(screen.getByLabelText('Amount (৳)'), amount);
   await user.click(screen.getByRole('button', { name: 'Review cash-in' }));
   return user;
@@ -56,12 +59,50 @@ const confirm = () => screen.findByRole('button', { name: 'Confirm cash-in' });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  get.mockResolvedValue({
-    data: { walletNumber: '01811000001', balance: '100000.00' },
-  });
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data:
+        url === '/wallet'
+          ? { walletNumber: '01811000001', balance: '100000.00' }
+          : {
+              walletNumber: '01711000001',
+              name: 'Rahim U***',
+              role: 'CUSTOMER',
+            },
+    }),
+  );
 });
 
 describe('Cash-in screen (FR-TXN-01)', () => {
+  it('looks up and previews the customer before allowing confirmation', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CashIn />
+      </QueryClientProvider>,
+    );
+    await user.type(
+      screen.getByLabelText('Customer wallet number'),
+      '01711000001',
+    );
+
+    expect(get).toHaveBeenCalledWith(
+      '/wallets/lookup',
+      expect.objectContaining({
+        params: { number: '01711000001' },
+      }),
+    );
+    expect(
+      await screen.findByText(/Customer: Rahim U\*\*\*/),
+    ).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText('Amount (৳)'), '5000');
+    await user.click(screen.getByRole('button', { name: 'Review cash-in' }));
+    expect(screen.getByText(/Rahim U\*\*\*/)).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('sends nothing until confirmed, then shows the reference and new float', async () => {
     post.mockResolvedValue({ data: result });
     const user = await fillAndReview();
@@ -121,5 +162,42 @@ describe('Cash-in screen (FR-TXN-01)', () => {
     await screen.findByRole('status');
 
     expect(keyOf(1)).toBe(keyOf(0));
+  });
+
+  it('does not allow review when recipient lookup rejects the number', async () => {
+    get.mockImplementation((url: string) =>
+      url === '/wallet'
+        ? Promise.resolve({
+            data: { walletNumber: '01811000001', balance: '100000.00' },
+          })
+        : Promise.reject(
+            problem(
+              422,
+              'INVALID_RECIPIENT',
+              'The wallet number does not belong to an active customer',
+            ),
+          ),
+    );
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CashIn />
+      </QueryClientProvider>,
+    );
+    await user.type(
+      screen.getByLabelText('Customer wallet number'),
+      '01711000002',
+    );
+    await user.type(screen.getByLabelText('Amount (৳)'), '500');
+
+    expect(
+      await screen.findByText(
+        'The wallet number does not belong to an active customer',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Review cash-in' }),
+    ).toBeDisabled();
+    expect(post).not.toHaveBeenCalled();
   });
 });

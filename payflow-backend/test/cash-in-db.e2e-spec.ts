@@ -116,11 +116,22 @@ describeWithDb('WAL-18 agent cash-in against PostgreSQL', () => {
     await app.close();
   });
 
-  it('moves the money once and shows both parties the same reference', async () => {
+  it('previews the customer then moves the money once with a shared reference', async () => {
     const agent = await createAgent('25000.00');
     const customer = await createAccount(UserRole.CUSTOMER);
     const key = randomUUID();
     const body = { toWalletNumber: customer.mobile, amount: '5000.00' };
+
+    const preview = await http()
+      .get('/api/v1/wallets/lookup')
+      .query({ number: customer.mobile })
+      .set('Authorization', `Bearer ${agent.token}`)
+      .expect(200);
+    expect(preview.body).toEqual({
+      walletNumber: customer.mobile,
+      name: 'Rahim U***',
+      role: 'CUSTOMER',
+    });
 
     const first = await cashIn(agent.token, body, key).expect(201);
     const again = await cashIn(agent.token, body, key).expect(201);

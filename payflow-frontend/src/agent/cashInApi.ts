@@ -1,6 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import type { CashInFormValues } from '../schemas/cashIn';
+
+export interface CashInRecipient {
+  walletNumber: string;
+  name: string;
+  role: 'CUSTOMER';
+}
 
 // Shape of backend src/transactions/cash-in.service.ts.
 export interface CashInResult {
@@ -13,6 +19,22 @@ export interface CashInResult {
   balanceAfter: string;
   createdAt: string;
   completedAt: string;
+}
+
+export function useCashInRecipientLookup(walletNumber: string) {
+  return useQuery({
+    queryKey: ['wallet-recipient-lookup', walletNumber],
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<CashInRecipient>('/wallets/lookup', {
+        params: { number: walletNumber },
+        signal,
+      });
+      return data;
+    },
+    enabled: /^01[3-9]\d{8}$/.test(walletNumber),
+    retry: false,
+    staleTime: 30_000,
+  });
 }
 
 export function useCashIn() {

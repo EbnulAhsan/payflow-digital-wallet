@@ -30,6 +30,12 @@ export interface WalletView {
   balance: string;
 }
 
+export interface WalletLookupView {
+  walletNumber: string;
+  name: string;
+  role: UserRole;
+}
+
 export interface Party {
   // Both are null for the treasury, which has no user.
   walletNumber: string | null;
@@ -260,6 +266,31 @@ export class AccountService {
     return {
       walletNumber: wallet.user.mobile,
       balance: wallet.balance.toFixed(2),
+    };
+  }
+
+  async lookupWallet(number: string): Promise<WalletLookupView> {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        mobile: number,
+        role: UserRole.CUSTOMER,
+        status: UserStatus.ACTIVE,
+        wallet: { isNot: null },
+      },
+      select: { fullName: true, mobile: true, role: true },
+    });
+    if (!user) {
+      throw problem(
+        422,
+        'INVALID_RECIPIENT',
+        'Invalid recipient',
+        'The wallet number does not belong to an active customer',
+      );
+    }
+    return {
+      walletNumber: user.mobile,
+      name: maskName(user.fullName),
+      role: user.role,
     };
   }
 
