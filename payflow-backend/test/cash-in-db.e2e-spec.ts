@@ -228,10 +228,11 @@ describeWithDb('WAL-18 agent cash-in against PostgreSQL', () => {
     );
     expect(forbidden.body.code).toBe('FORBIDDEN_ROLE');
     const merchant = await createAccount(UserRole.MERCHANT);
+    const merchantToken = await login(merchant.email);
     const forbiddenLookup = await http()
       .get('/api/v1/wallets/lookup')
       .query({ number: customer.mobile })
-      .set('Authorization', `Bearer ${await login(merchant.email)}`)
+      .set('Authorization', `Bearer ${merchantToken}`)
       .expect(403);
     expect(forbiddenLookup.body.code).toBe('FORBIDDEN_ROLE');
     const noKey = await cashIn(agent.token, body, null).expect(400);
