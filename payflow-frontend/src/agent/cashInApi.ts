@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { readProblem } from '../lib/problem';
 import type { CashInFormValues } from '../schemas/cashIn';
 
 export interface CashInRecipient {
@@ -53,6 +54,14 @@ export function useCashIn() {
         { headers: { 'Idempotency-Key': idempotencyKey } },
       );
       return data;
+    },
+    onError: (error, { values }) => {
+      if (readProblem(error)?.code === 'INVALID_RECIPIENT') {
+        return queryClient.invalidateQueries({
+          queryKey: ['wallet-recipient-lookup', values.toWalletNumber],
+          exact: true,
+        });
+      }
     },
     // The float and the history change together, also after a refusal,
     // which the history shows as FAILED.

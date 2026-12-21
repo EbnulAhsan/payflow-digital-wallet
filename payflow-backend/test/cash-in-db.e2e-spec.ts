@@ -185,6 +185,13 @@ describeWithDb('WAL-18 agent cash-in against PostgreSQL', () => {
     const agent = await createAgent('1000.00');
     const recipient = await createAccount(role, status);
 
+    const lookup = await http()
+      .get('/api/v1/wallets/lookup')
+      .query({ number: recipient.mobile })
+      .set('Authorization', `Bearer ${agent.token}`)
+      .expect(422);
+    expect(lookup.body.code).toBe('INVALID_RECIPIENT');
+
     const response = await cashIn(agent.token, {
       toWalletNumber: recipient.mobile,
       amount: '500.00',
@@ -220,6 +227,13 @@ describeWithDb('WAL-18 agent cash-in against PostgreSQL', () => {
       403,
     );
     expect(forbidden.body.code).toBe('FORBIDDEN_ROLE');
+    const merchant = await createAccount(UserRole.MERCHANT);
+    const forbiddenLookup = await http()
+      .get('/api/v1/wallets/lookup')
+      .query({ number: customer.mobile })
+      .set('Authorization', `Bearer ${await login(merchant.email)}`)
+      .expect(403);
+    expect(forbiddenLookup.body.code).toBe('FORBIDDEN_ROLE');
     const noKey = await cashIn(agent.token, body, null).expect(400);
     expect(noKey.body.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
   });

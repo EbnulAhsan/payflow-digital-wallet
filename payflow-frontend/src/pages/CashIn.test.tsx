@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,13 +39,18 @@ const keyOf = (call: number) =>
     'Idempotency-Key'
   ];
 
-async function fillAndReview(number = '01711000001', amount = '5000') {
-  const user = userEvent.setup();
+function renderCashIn(queryClient = new QueryClient()) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <CashIn />
     </QueryClientProvider>,
   );
+  return queryClient;
+}
+
+async function fillAndReview(number = '01711000001', amount = '5000') {
+  const user = userEvent.setup();
+  renderCashIn();
   await user.type(screen.getByLabelText('Customer wallet number'), number);
   if (/^01[3-9]\d{8}$/.test(number)) {
     await screen.findByText(/Customer: Rahim U\*\*\*/);
@@ -198,6 +203,112 @@ describe('Cash-in screen (FR-TXN-01)', () => {
     expect(
       screen.getByRole('button', { name: 'Review cash-in' }),
     ).toBeDisabled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('clears a stale preview after cash-in rejects the recipient', async () => {
+    let lookupCalls = 0;
+    get.mockImplementation((url: string) => {
+      if (url === '/wallets/lookup') {
+        lookupCalls += 1;
+        return lookupCalls === 1
+          ? Promise.resolve({
+              data: {
+                walletNumber: '01711000001',
+                name: 'Rahim U***',
+                role: 'CUSTOMER',
+              },
+            })
+          : Promise.reject(
+              problem(
+                422,
+                'INVALID_RECIPIENT',
+                'The wallet number does not belong to an active customer',
+              ),
+            );
+      }
+      return Promise.resolve({
+        data: { walletNumber: '01811000001', balance: '100000.00' },
+      });
+    });
+    post.mockRejectedValue(
+      problem(
+        422,
+        'INVALID_RECIPIENT',
+        'The wallet number does not belong to an active customer',
+      ),
+    );
+    const user = await fillAndReview();
+
+    await user.click(await confirm());
+
+    await vi.waitFor(() => expect(lookupCalls).toBe(2));
+    expect(
+      screen.getAllByText(
+        'The wallet number does not belong to an active customer',
+      ),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByText(/Customer: Rahim U\*\*\*/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Review cash-in' }),
+    ).toBeDisabled();
+    expect(screen.getByLabelText('Customer wallet number')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(document.getElementById('cash-in-number-error')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Retry recipient lookup' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('hides cached recipient data and disables review after a failed refetch', async () => {
+    const queryClient = renderCashIn();
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByLabelText('Customer wallet number'),
+      '01711000001',
+    );
+    await screen.findByText(/Customer: Rahim U\*\*\*/);
+
+    get.mockImplementation((url: string) =>
+      url === '/wallet'
+        ? Promise.resolve({
+            data: { walletNumber: '01811000001', balance: '100000.00' },
+          })
+        : Promise.reject(new AxiosError('Network Error')),
+    );
+    await act(async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['wallet-recipient-lookup', '01711000001'],
+        exact: true,
+      });
+    });
+    await screen.findByRole('alert');
+
+    expect(
+      queryClient.getQueryData(['wallet-recipient-lookup', '01711000001']),
+    ).toEqual({
+      walletNumber: '01711000001',
+      name: 'Rahim U***',
+      role: 'CUSTOMER',
+    });
+    expect(
+      screen.queryByText(/Customer: Rahim U\*\*\*/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Review cash-in' }),
+    ).toBeDisabled();
+    expect(
+      await screen.findByRole('button', { name: 'Retry recipient lookup' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Customer wallet number')).toHaveAttribute(
+      'aria-describedby',
+      'cash-in-number-error',
+    );
     expect(post).not.toHaveBeenCalled();
   });
 });
