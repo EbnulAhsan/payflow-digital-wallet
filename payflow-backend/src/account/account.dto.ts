@@ -54,6 +54,15 @@ const trim = ({ value }: { value: unknown }) =>
 const trimLower = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
 
+/** GET /wallets/lookup (FR-WAL-03): a registered mobile identifies a wallet. */
+export class WalletLookupQueryDto {
+  @ApiProperty({ example: '01711000001' })
+  @Transform(trim)
+  @IsString()
+  @Matches(/^01[3-9]\d{8}$/)
+  number!: string;
+}
+
 /**
  * PATCH /me (FR-AUTH-04): a user may change only the name and the email.
  * id, mobile (the wallet number, SRS 1.2), role, status and balance are

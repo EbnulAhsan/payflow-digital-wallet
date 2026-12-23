@@ -1,5 +1,5 @@
 import { HttpException } from '@nestjs/common';
-import { parseAmount } from './money';
+import { checkLimits, parseAmount } from './money';
 
 const codeOf = (value: unknown) => {
   try {
@@ -39,5 +39,24 @@ describe('parseAmount (BR-07, SRS 5.3 decimal strings)', () => {
     undefined,
   ])('answers 422 AMOUNT_INVALID for %p', (input) => {
     expect(codeOf(input)).toMatchObject({ code: 'AMOUNT_INVALID' });
+  });
+});
+
+describe('checkLimits (FR-TXN-07)', () => {
+  it.each([
+    ['10.00', undefined],
+    ['25000.00', undefined],
+    ['9.99', 'AMOUNT_BELOW_MIN'],
+    ['25000.01', 'AMOUNT_ABOVE_MAX'],
+  ])('checks %s against the transaction limits', (amount, code) => {
+    if (code) {
+      expect(() => checkLimits(amount)).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code }),
+        }),
+      );
+    } else {
+      expect(() => checkLimits(amount)).not.toThrow();
+    }
   });
 });

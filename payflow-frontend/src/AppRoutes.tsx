@@ -7,12 +7,14 @@ import AdminAllocations from './pages/AdminAllocations';
 import AdminAudit from './pages/AdminAudit';
 import AdminUserDetail from './pages/AdminUserDetail';
 import AdminUsers from './pages/AdminUsers';
+import CashIn from './pages/CashIn';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import NoAccess from './pages/NoAccess';
 import Profile from './pages/Profile';
 import Register from './pages/Register';
 import RoleScreen from './pages/RoleScreen';
+import SendMoney from './pages/SendMoney';
 import SetPassword from './pages/SetPassword';
 
 // Screens wired to the API; every other path shows its SRS placeholder.
@@ -22,6 +24,10 @@ function screenFor(path: string) {
       return <Dashboard />;
     case '/profile':
       return <Profile />;
+    case '/agent/cash-in':
+      return <CashIn />;
+    case '/send':
+      return <SendMoney />;
     case '/admin/users':
       return <AdminUsers />;
     case '/admin/agents':

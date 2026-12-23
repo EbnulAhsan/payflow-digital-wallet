@@ -33,3 +33,26 @@ export function parseAmount(value: unknown): string {
   }
   return `${whole}.${fraction}`;
 }
+
+/** FR-TXN-07: transaction limits are compared in cents, never as floats. */
+export function checkLimits(amount: string): void {
+  const cents = BigInt(amount.replace('.', ''));
+  if (cents < 1_000n) {
+    throw problem(
+      422,
+      'AMOUNT_BELOW_MIN',
+      'Amount below minimum',
+      'The smallest amount is 10.00 BDT',
+      ['amount: must be at least 10.00'],
+    );
+  }
+  if (cents > 2_500_000n) {
+    throw problem(
+      422,
+      'AMOUNT_ABOVE_MAX',
+      'Amount above maximum',
+      'The largest amount is 25,000.00 BDT',
+      ['amount: must be at most 25,000.00'],
+    );
+  }
+}
