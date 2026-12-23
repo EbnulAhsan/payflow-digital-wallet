@@ -274,10 +274,9 @@ export class AccountService {
       where: {
         mobile: number,
         role: UserRole.CUSTOMER,
-        status: UserStatus.ACTIVE,
         wallet: { isNot: null },
       },
-      select: { fullName: true, mobile: true, role: true },
+      select: { fullName: true, mobile: true, role: true, status: true },
     });
     if (!user) {
       throw problem(
@@ -285,6 +284,14 @@ export class AccountService {
         'INVALID_RECIPIENT',
         'Invalid recipient',
         'The wallet number does not belong to an active customer',
+      );
+    }
+    if (user.status !== UserStatus.ACTIVE) {
+      throw problem(
+        422,
+        'RECIPIENT_INACTIVE',
+        'Recipient not active',
+        'This customer account is inactive and cannot receive money',
       );
     }
     return {

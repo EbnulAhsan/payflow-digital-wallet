@@ -39,6 +39,7 @@ describe('AccountService', () => {
       fullName: 'Rahim Uddin',
       mobile: '01711000001',
       role: 'CUSTOMER',
+      status: 'ACTIVE',
     });
     const service = serviceWith(null, jest.fn(), lookupUser);
 
@@ -51,14 +52,28 @@ describe('AccountService', () => {
       where: {
         mobile: '01711000001',
         role: 'CUSTOMER',
-        status: 'ACTIVE',
         wallet: { isNot: null },
       },
-      select: { fullName: true, mobile: true, role: true },
+      select: { fullName: true, mobile: true, role: true, status: true },
     });
   });
 
-  it('does not disclose unknown, inactive or non-customer wallets', async () => {
+  it('returns a clear error for an inactive customer wallet', async () => {
+    const lookupUser = jest.fn().mockResolvedValue({
+      fullName: 'Karim Hossain',
+      mobile: '01711000002',
+      role: 'CUSTOMER',
+      status: 'INACTIVE',
+    });
+    const service = serviceWith(null, jest.fn(), lookupUser);
+
+    await expect(service.lookupWallet('01711000002')).rejects.toMatchObject({
+      status: 422,
+      response: expect.objectContaining({ code: 'RECIPIENT_INACTIVE' }),
+    });
+  });
+
+  it('does not disclose unknown or non-customer wallets', async () => {
     const service = serviceWith(
       null,
       jest.fn(),

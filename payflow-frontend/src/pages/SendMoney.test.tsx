@@ -214,4 +214,62 @@ describe('Send money screen (FR-TXN-02)', () => {
     ).toBeDisabled();
     expect(post).not.toHaveBeenCalled();
   });
+
+  it('explains that an inactive recipient cannot receive money', async () => {
+    get.mockImplementation((url: string) =>
+      url === '/wallet'
+        ? Promise.resolve({
+            data: { walletNumber: '01711000001', balance: '8000.00' },
+          })
+        : Promise.reject(
+            problem(
+              422,
+              'RECIPIENT_INACTIVE',
+              'This customer account is inactive and cannot receive money',
+            ),
+          ),
+    );
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SendMoney />
+      </QueryClientProvider>,
+    );
+
+    await user.type(
+      screen.getByLabelText('Recipient wallet number'),
+      '01711000002',
+    );
+    await user.type(screen.getByLabelText('Amount (৳)'), '3000');
+
+    expect(
+      await screen.findByText(
+        'This customer account is inactive and cannot receive money',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Review transfer' }),
+    ).toBeDisabled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('shows a clear inactive-recipient error if the account becomes inactive after lookup', async () => {
+    post.mockRejectedValue(
+      problem(
+        422,
+        'RECIPIENT_INACTIVE',
+        'The recipient account is not active',
+      ),
+    );
+    const user = await fillAndReview();
+    await user.click(await confirm());
+
+    expect(
+      await screen.findByText('The recipient account is not active'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Recipient wallet number')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  });
 });

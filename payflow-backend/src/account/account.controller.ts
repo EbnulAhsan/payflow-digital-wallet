@@ -120,7 +120,8 @@ export class AccountController {
   @ApiOperation({ summary: 'Preview an active customer wallet (FR-WAL-03)' })
   @ApiResponse({
     status: 422,
-    description: 'INVALID_RECIPIENT or VALIDATION_FAILED.',
+    description:
+      'RECIPIENT_INACTIVE, INVALID_RECIPIENT or VALIDATION_FAILED.',
   })
   lookupWallet(
     @Query() query: WalletLookupQueryDto,
