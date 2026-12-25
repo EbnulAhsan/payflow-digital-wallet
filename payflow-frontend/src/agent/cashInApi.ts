@@ -1,6 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { readProblem } from '../lib/problem';
 import type { CashInFormValues } from '../schemas/cashIn';
+
+export interface CashInRecipient {
+  walletNumber: string;
+  name: string;
+  role: 'CUSTOMER';
+}
 
 // Shape of backend src/transactions/cash-in.service.ts.
 export interface CashInResult {
@@ -13,6 +20,22 @@ export interface CashInResult {
   balanceAfter: string;
   createdAt: string;
   completedAt: string;
+}
+
+export function useCashInRecipientLookup(walletNumber: string) {
+  return useQuery({
+    queryKey: ['wallet-recipient-lookup', walletNumber],
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<CashInRecipient>('/wallets/lookup', {
+        params: { number: walletNumber },
+        signal,
+      });
+      return data;
+    },
+    enabled: /^01[3-9]\d{8}$/.test(walletNumber),
+    retry: false,
+    staleTime: 30_000,
+  });
 }
 
 export function useCashIn() {
@@ -31,6 +54,14 @@ export function useCashIn() {
         { headers: { 'Idempotency-Key': idempotencyKey } },
       );
       return data;
+    },
+    onError: (error, { values }) => {
+      if (readProblem(error)?.code === 'INVALID_RECIPIENT') {
+        return queryClient.invalidateQueries({
+          queryKey: ['wallet-recipient-lookup', values.toWalletNumber],
+          exact: true,
+        });
+      }
     },
     // The float and the history change together, also after a refusal,
     // which the history shows as FAILED.

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import {
   errorTextClass,
   inputClass,
@@ -8,7 +8,12 @@ import {
   primaryButton,
   secondaryButton,
 } from '../admin/formStyles';
-import { useCashIn, type CashInResult } from '../agent/cashInApi';
+import {
+  useCashIn,
+  useCashInRecipientLookup,
+  type CashInRecipient,
+  type CashInResult,
+} from '../agent/cashInApi';
 import { newIdempotencyKey } from '../lib/idempotency';
 import { formatBdt } from '../lib/money';
 import { problemMessage, readProblem } from '../lib/problem';
@@ -31,9 +36,13 @@ export default function CashIn() {
   // FR-TXN-09: sending the very same values again after a lost answer reuses
   // the key, so the server runs it once. A new deposit gets a new key.
   const attempt = useRef<{ values: string; key: string } | null>(null);
-  const [review, setReview] = useState<CashInFormValues | null>(null);
+  const [review, setReview] = useState<{
+    values: CashInFormValues;
+    recipient: CashInRecipient;
+  } | null>(null);
   const [done, setDone] = useState<CashInResult | null>(null);
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -43,6 +52,10 @@ export default function CashIn() {
     resolver: zodResolver(cashInSchema),
     defaultValues: { toWalletNumber: '', amount: '' },
   });
+  const enteredNumber = (
+    useWatch({ control, name: 'toWalletNumber' }) ?? ''
+  ).trim();
+  const recipient = useCashInRecipientLookup(enteredNumber);
 
   const submit = (values: CashInFormValues) => {
     const signature = JSON.stringify(values);
@@ -80,6 +93,20 @@ export default function CashIn() {
     cashIn.isError && !(errorCode && FIELD_ERRORS[errorCode])
       ? problemMessage(cashIn.error)
       : null;
+  const lookupError = recipient.isError
+    ? problemMessage(recipient.error)
+    : null;
+  const recipientError = lookupError ?? errors.toWalletNumber?.message;
+  const lookupProblem = recipient.isError ? readProblem(recipient.error) : null;
+  const numberIsValid = /^01[3-9]\d{8}$/.test(enteredNumber);
+  const canReview =
+    !numberIsValid ||
+    (!recipient.isError &&
+      recipient.data?.walletNumber === enteredNumber &&
+      !recipient.isFetching);
+  const canRetryLookup =
+    recipient.isError &&
+    (lookupProblem?.status === undefined || lookupProblem.status >= 500);
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -120,13 +147,17 @@ export default function CashIn() {
               Confirm this cash-in. It cannot be undone.
             </p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              <dt className="text-slate-600">Customer</dt>
+              <dd className="font-semibold text-slate-900">
+                {review.recipient.name} ({review.recipient.role})
+              </dd>
               <dt className="text-slate-600">Customer wallet</dt>
               <dd className="font-semibold text-slate-900">
-                {review.toWalletNumber}
+                {review.values.toWalletNumber}
               </dd>
               <dt className="text-slate-600">Amount</dt>
               <dd className="tabular-nums font-semibold text-slate-900">
-                {formatBdt(review.amount)}
+                {formatBdt(review.values.amount)}
               </dd>
             </dl>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -143,7 +174,7 @@ export default function CashIn() {
               </button>
               <button
                 type="button"
-                onClick={() => submit(review)}
+                onClick={() => submit(review.values)}
                 disabled={cashIn.isPending}
                 className={primaryButton}
               >
@@ -159,7 +190,13 @@ export default function CashIn() {
               cashIn.reset();
               void handleSubmit((values) => {
                 setDone(null);
-                setReview(values);
+                if (
+                  recipient.isError ||
+                  recipient.data?.walletNumber !== values.toWalletNumber
+                ) {
+                  return;
+                }
+                setReview({ values, recipient: recipient.data });
               })(event);
             }}
             className="space-y-4"
@@ -174,21 +211,41 @@ export default function CashIn() {
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="01711000001"
-                aria-invalid={errors.toWalletNumber ? 'true' : 'false'}
+                aria-invalid={recipientError ? 'true' : 'false'}
                 aria-describedby={
-                  errors.toWalletNumber ? 'cash-in-number-error' : undefined
+                  recipientError ? 'cash-in-number-error' : undefined
                 }
                 className={inputClass}
                 {...register('toWalletNumber')}
               />
-              {errors.toWalletNumber && (
+              {recipientError && (
                 <p
                   id="cash-in-number-error"
                   role="alert"
                   className={errorTextClass}
                 >
-                  {errors.toWalletNumber.message}
+                  {recipientError}
                 </p>
+              )}
+              {recipient.isFetching && (
+                <p role="status" className="mt-1 text-xs text-slate-600">
+                  Looking up customer…
+                </p>
+              )}
+              {!recipient.isError &&
+                recipient.data?.walletNumber === enteredNumber && (
+                  <p role="status" className="mt-1 text-sm text-emerald-800">
+                    Customer: {recipient.data.name} ({recipient.data.role})
+                  </p>
+                )}
+              {canRetryLookup && (
+                <button
+                  type="button"
+                  onClick={() => void recipient.refetch()}
+                  className="mt-1 text-sm font-semibold text-indigo-700 underline"
+                >
+                  Retry recipient lookup
+                </button>
               )}
             </div>
 
@@ -227,7 +284,11 @@ export default function CashIn() {
             </div>
 
             <div className="flex justify-end">
-              <button type="submit" className={primaryButton}>
+              <button
+                type="submit"
+                disabled={!canReview}
+                className={primaryButton}
+              >
                 Review cash-in
               </button>
             </div>

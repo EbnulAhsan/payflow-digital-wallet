@@ -26,11 +26,13 @@ import {
   ChangePasswordDto,
   ListTransactionsQueryDto,
   UpdateProfileDto,
+  WalletLookupQueryDto,
 } from './account.dto';
 import {
   AccountService,
   type Profile,
   type TransactionPage,
+  type WalletLookupView,
   type WalletView,
 } from './account.service';
 
@@ -111,6 +113,19 @@ export class AccountController {
   @ApiResponse({ status: 404, description: 'The account has no wallet.' })
   getWallet(@Req() request: AccountRequest): Promise<WalletView> {
     return this.accountService.getWallet(callerId(request));
+  }
+
+  @Get('wallets/lookup')
+  @Roles(UserRole.CUSTOMER, UserRole.AGENT)
+  @ApiOperation({ summary: 'Preview an active customer wallet (FR-WAL-03)' })
+  @ApiResponse({
+    status: 422,
+    description: 'INVALID_RECIPIENT or VALIDATION_FAILED.',
+  })
+  lookupWallet(
+    @Query() query: WalletLookupQueryDto,
+  ): Promise<WalletLookupView> {
+    return this.accountService.lookupWallet(query.number);
   }
 
   @Get('transactions')

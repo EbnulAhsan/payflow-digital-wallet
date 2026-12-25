@@ -2,9 +2,14 @@ import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
 import { AccountService, maskName } from './account.service';
 
-function serviceWith(wallet: unknown, queryRaw = jest.fn()) {
+function serviceWith(
+  wallet: unknown,
+  queryRaw = jest.fn(),
+  lookupUser = jest.fn(),
+) {
   const prisma = {
     wallet: { findUnique: jest.fn().mockResolvedValue(wallet) },
+    user: { findFirst: lookupUser },
     $queryRaw: queryRaw,
   };
   return new AccountService(prisma as unknown as PrismaService);
@@ -26,6 +31,43 @@ describe('AccountService', () => {
   it('answers 404 when the account has no wallet', async () => {
     await expect(serviceWith(null).getWallet(7n)).rejects.toMatchObject({
       status: 404,
+    });
+  });
+
+  it('previews only an active customer and masks their name', async () => {
+    const lookupUser = jest.fn().mockResolvedValue({
+      fullName: 'Rahim Uddin',
+      mobile: '01711000001',
+      role: 'CUSTOMER',
+    });
+    const service = serviceWith(null, jest.fn(), lookupUser);
+
+    await expect(service.lookupWallet('01711000001')).resolves.toEqual({
+      walletNumber: '01711000001',
+      name: 'Rahim U***',
+      role: 'CUSTOMER',
+    });
+    expect(lookupUser).toHaveBeenCalledWith({
+      where: {
+        mobile: '01711000001',
+        role: 'CUSTOMER',
+        status: 'ACTIVE',
+        wallet: { isNot: null },
+      },
+      select: { fullName: true, mobile: true, role: true },
+    });
+  });
+
+  it('does not disclose unknown, inactive or non-customer wallets', async () => {
+    const service = serviceWith(
+      null,
+      jest.fn(),
+      jest.fn().mockResolvedValue(null),
+    );
+
+    await expect(service.lookupWallet('01711000001')).rejects.toMatchObject({
+      status: 422,
+      response: expect.objectContaining({ code: 'INVALID_RECIPIENT' }),
     });
   });
 

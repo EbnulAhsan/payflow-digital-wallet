@@ -116,11 +116,22 @@ describeWithDb('WAL-18 agent cash-in against PostgreSQL', () => {
     await app.close();
   });
 
-  it('moves the money once and shows both parties the same reference', async () => {
+  it('previews the customer then moves the money once with a shared reference', async () => {
     const agent = await createAgent('25000.00');
     const customer = await createAccount(UserRole.CUSTOMER);
     const key = randomUUID();
     const body = { toWalletNumber: customer.mobile, amount: '5000.00' };
+
+    const preview = await http()
+      .get('/api/v1/wallets/lookup')
+      .query({ number: customer.mobile })
+      .set('Authorization', `Bearer ${agent.token}`)
+      .expect(200);
+    expect(preview.body).toEqual({
+      walletNumber: customer.mobile,
+      name: 'Rahim U***',
+      role: 'CUSTOMER',
+    });
 
     const first = await cashIn(agent.token, body, key).expect(201);
     const again = await cashIn(agent.token, body, key).expect(201);
@@ -174,6 +185,13 @@ describeWithDb('WAL-18 agent cash-in against PostgreSQL', () => {
     const agent = await createAgent('1000.00');
     const recipient = await createAccount(role, status);
 
+    const lookup = await http()
+      .get('/api/v1/wallets/lookup')
+      .query({ number: recipient.mobile })
+      .set('Authorization', `Bearer ${agent.token}`)
+      .expect(422);
+    expect(lookup.body.code).toBe('INVALID_RECIPIENT');
+
     const response = await cashIn(agent.token, {
       toWalletNumber: recipient.mobile,
       amount: '500.00',
@@ -209,6 +227,14 @@ describeWithDb('WAL-18 agent cash-in against PostgreSQL', () => {
       403,
     );
     expect(forbidden.body.code).toBe('FORBIDDEN_ROLE');
+    const merchant = await createAccount(UserRole.MERCHANT);
+    const merchantToken = await login(merchant.email);
+    const forbiddenLookup = await http()
+      .get('/api/v1/wallets/lookup')
+      .query({ number: customer.mobile })
+      .set('Authorization', `Bearer ${merchantToken}`)
+      .expect(403);
+    expect(forbiddenLookup.body.code).toBe('FORBIDDEN_ROLE');
     const noKey = await cashIn(agent.token, body, null).expect(400);
     expect(noKey.body.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
   });
