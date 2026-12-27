@@ -255,11 +255,7 @@ describe('Send money screen (FR-TXN-02)', () => {
 
   it('shows a clear inactive-recipient error if the account becomes inactive after lookup', async () => {
     post.mockRejectedValue(
-      problem(
-        422,
-        'RECIPIENT_INACTIVE',
-        'The recipient account is not active',
-      ),
+      problem(422, 'RECIPIENT_INACTIVE', 'The recipient account is not active'),
     );
     const user = await fillAndReview();
     await user.click(await confirm());
