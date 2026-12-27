@@ -15,6 +15,7 @@ import NoAccess from './pages/NoAccess';
 import Profile from './pages/Profile';
 import Register from './pages/Register';
 import RoleScreen from './pages/RoleScreen';
+import SendMoney from './pages/SendMoney';
 import SetPassword from './pages/SetPassword';
 
 // Screens wired to the API; every other path shows its SRS placeholder.
@@ -26,6 +27,8 @@ function screenFor(path: string) {
       return <Profile />;
     case '/agent/cash-in':
       return <CashIn />;
+    case '/send':
+      return <SendMoney />;
     // Distinct keys: moving between Users and Agents must start a fresh
     // screen, or React keeps the previous screen's role filter.
     case '/admin/users':

@@ -179,9 +179,14 @@ describeWithDb('WAL-18 agent cash-in against PostgreSQL', () => {
   });
 
   it.each([
-    ['a merchant', UserRole.MERCHANT, UserStatus.ACTIVE],
-    ['an inactive customer', UserRole.CUSTOMER, UserStatus.INACTIVE],
-  ])('answers INVALID_RECIPIENT for %s', async (_, role, status) => {
+    ['a merchant', UserRole.MERCHANT, UserStatus.ACTIVE, 'INVALID_RECIPIENT'],
+    [
+      'an inactive customer',
+      UserRole.CUSTOMER,
+      UserStatus.INACTIVE,
+      'RECIPIENT_INACTIVE',
+    ],
+  ])('rejects %s as a recipient', async (_, role, status, lookupCode) => {
     const agent = await createAgent('1000.00');
     const recipient = await createAccount(role, status);
 
@@ -190,7 +195,7 @@ describeWithDb('WAL-18 agent cash-in against PostgreSQL', () => {
       .query({ number: recipient.mobile })
       .set('Authorization', `Bearer ${agent.token}`)
       .expect(422);
-    expect(lookup.body.code).toBe('INVALID_RECIPIENT');
+    expect(lookup.body.code).toBe(lookupCode);
 
     const response = await cashIn(agent.token, {
       toWalletNumber: recipient.mobile,
