@@ -14,6 +14,7 @@ export const ACTION_LABEL: Record<AuditAction, string> = {
   PASSWORD_CHANGED: 'Password changed',
   FUND_ALLOCATED: 'Funds allocated',
   CASH_IN_COMPLETED: 'Cash-in',
+  PAYMENT_COMPLETED: 'Merchant payment',
   CASHOUT_CANCELLED: 'Cash-out cancelled',
 };
 
@@ -40,6 +41,7 @@ export const ACTION_TONE: Record<AuditAction, string> = {
   PASSWORD_CHANGED: BLUE,
   FUND_ALLOCATED: VIOLET,
   CASH_IN_COMPLETED: VIOLET,
+  PAYMENT_COMPLETED: VIOLET,
   CASHOUT_CANCELLED: AMBER,
 };
 

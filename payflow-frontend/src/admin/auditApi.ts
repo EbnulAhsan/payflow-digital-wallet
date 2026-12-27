@@ -18,6 +18,7 @@ export const AUDIT_ACTIONS = [
   'PASSWORD_CHANGED',
   'FUND_ALLOCATED',
   'CASH_IN_COMPLETED',
+  'PAYMENT_COMPLETED',
   'CASHOUT_CANCELLED',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

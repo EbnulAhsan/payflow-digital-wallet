@@ -230,6 +230,7 @@ describe('Audit trail page (FR-ADM-07)', () => {
       'Password changed',
       'Funds allocated',
       'Cash-in',
+      'Merchant payment',
       'Cash-out cancelled',
     ]);
 

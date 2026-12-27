@@ -299,7 +299,7 @@ function invalidRecipient(): HttpException {
   );
 }
 
-function codeOf(error: HttpException): string {
+export function codeOf(error: HttpException): string {
   const body = error.getResponse() as Partial<ProblemBody> | string;
   return typeof body === 'object' && body.code ? body.code : 'INTERNAL_ERROR';
 }
