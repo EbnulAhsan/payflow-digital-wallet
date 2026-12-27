@@ -205,7 +205,6 @@ describe('Cash-in screen (FR-TXN-01)', () => {
     ).toBeDisabled();
     expect(post).not.toHaveBeenCalled();
   });
-
   it('clears a stale preview after cash-in rejects the recipient', async () => {
     let lookupCalls = 0;
     get.mockImplementation((url: string) => {
