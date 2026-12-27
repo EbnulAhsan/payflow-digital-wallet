@@ -140,6 +140,30 @@ describe('role-based navigation', () => {
     expect(await screen.findByText('৳ 0.00')).toBeInTheDocument();
   });
 
+  it('connects the agent cash-in route to the recipient-aware form', async () => {
+    refresh.mockResolvedValue(sessionFor('AGENT'));
+    renderAt('/agent/cash-in');
+
+    expect(
+      await screen.findByLabelText('Customer wallet number'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Review cash-in' }),
+    ).toBeEnabled();
+  });
+
+  it('connects the customer send route to the recipient-aware form', async () => {
+    refresh.mockResolvedValue(sessionFor('CUSTOMER'));
+    renderAt('/send');
+
+    expect(
+      await screen.findByLabelText('Recipient wallet number'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Review transfer' }),
+    ).toBeEnabled();
+  });
+
   it.each<[Role, string]>([
     ['CUSTOMER', '/admin/users'],
     // The user view / edit page is admin-only too (NFR-SEC-03).
