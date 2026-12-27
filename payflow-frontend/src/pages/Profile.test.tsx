@@ -214,4 +214,25 @@ describe('Profile: change password', () => {
     ).toBeVisible();
     expect(post).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['Current password', 'current password'],
+    ['New password', 'new password'],
+    ['Confirm new password', 'confirm new password'],
+  ])('shows and hides %s with its eye button', async (label, toggle) => {
+    renderProfile();
+
+    const input = await screen.findByLabelText(label);
+    expect(input).toHaveAttribute('type', 'password');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: `Show ${toggle}` }),
+    );
+    expect(input).toHaveAttribute('type', 'text');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: `Hide ${toggle}` }),
+    );
+    expect(input).toHaveAttribute('type', 'password');
+  });
 });

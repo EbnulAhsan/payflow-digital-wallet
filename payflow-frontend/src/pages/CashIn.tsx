@@ -96,10 +96,17 @@ export default function CashIn() {
   const lookupError = recipient.isError
     ? problemMessage(recipient.error)
     : null;
+  const recipientError = lookupError ?? errors.toWalletNumber?.message;
+  const lookupProblem = recipient.isError ? readProblem(recipient.error) : null;
   const numberIsValid = /^01[3-9]\d{8}$/.test(enteredNumber);
   const canReview =
     !numberIsValid ||
-    (recipient.data?.walletNumber === enteredNumber && !recipient.isFetching);
+    (!recipient.isError &&
+      recipient.data?.walletNumber === enteredNumber &&
+      !recipient.isFetching);
+  const canRetryLookup =
+    recipient.isError &&
+    (lookupProblem?.status === undefined || lookupProblem.status >= 500);
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -183,7 +190,10 @@ export default function CashIn() {
               cashIn.reset();
               void handleSubmit((values) => {
                 setDone(null);
-                if (recipient.data?.walletNumber !== values.toWalletNumber) {
+                if (
+                  recipient.isError ||
+                  recipient.data?.walletNumber !== values.toWalletNumber
+                ) {
                   return;
                 }
                 setReview({ values, recipient: recipient.data });
@@ -201,20 +211,20 @@ export default function CashIn() {
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="01711000001"
-                aria-invalid={errors.toWalletNumber ? 'true' : 'false'}
+                aria-invalid={recipientError ? 'true' : 'false'}
                 aria-describedby={
-                  errors.toWalletNumber ? 'cash-in-number-error' : undefined
+                  recipientError ? 'cash-in-number-error' : undefined
                 }
                 className={inputClass}
                 {...register('toWalletNumber')}
               />
-              {errors.toWalletNumber && (
+              {recipientError && (
                 <p
                   id="cash-in-number-error"
                   role="alert"
                   className={errorTextClass}
                 >
-                  {errors.toWalletNumber.message}
+                  {recipientError}
                 </p>
               )}
               {recipient.isFetching && (
@@ -222,17 +232,13 @@ export default function CashIn() {
                   Looking up customer…
                 </p>
               )}
-              {recipient.data?.walletNumber === enteredNumber && (
-                <p role="status" className="mt-1 text-sm text-emerald-800">
-                  Customer: {recipient.data.name} ({recipient.data.role})
-                </p>
-              )}
-              {lookupError && (
-                <p role="alert" className={errorTextClass}>
-                  {lookupError}
-                </p>
-              )}
-              {recipient.isError && (
+              {!recipient.isError &&
+                recipient.data?.walletNumber === enteredNumber && (
+                  <p role="status" className="mt-1 text-sm text-emerald-800">
+                    Customer: {recipient.data.name} ({recipient.data.role})
+                  </p>
+                )}
+              {canRetryLookup && (
                 <button
                   type="button"
                   onClick={() => void recipient.refetch()}

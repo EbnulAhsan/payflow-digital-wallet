@@ -70,7 +70,7 @@ async function fillAndSubmit(values: Partial<FormInput>) {
     await user.type(screen.getByLabelText(/email/i), values.email);
   }
   if (values.password) {
-    await user.type(screen.getByLabelText(/password/i), values.password);
+    await user.type(screen.getByLabelText(/^password$/i), values.password);
   }
   await user.click(
     screen.getByRole('button', { name: /submit for activation/i }),

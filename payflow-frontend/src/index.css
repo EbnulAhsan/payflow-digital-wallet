@@ -1,3 +1,121 @@
+@import './styles/payflow-theme.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Bridge for screens still written with Tailwind's neutral classes (admin
+ * tables, modals, forms): those classes now read the PayFlow tokens, so they
+ * follow the theme in both modes. `html` raises the specificity just above a
+ * plain utility; any explicit dark: utility still wins.
+ */
+@layer components {
+  html .bg-white {
+    background-color: var(--pf-surface);
+  }
+  html .bg-slate-50 {
+    background-color: var(--pf-row-hover);
+  }
+  html .bg-slate-100 {
+    background-color: var(--pf-field-disabled);
+  }
+  html .bg-slate-200 {
+    background-color: var(--pf-border-soft);
+  }
+  html .hover\:bg-slate-50:hover,
+  html .hover\:bg-slate-100:hover {
+    background-color: var(--pf-row-hover);
+  }
+  html .hover\:text-slate-900:hover {
+    color: var(--pf-primary);
+  }
+
+  html .text-slate-900 {
+    color: var(--pf-text);
+  }
+  html .text-slate-800,
+  html .text-slate-700 {
+    color: var(--pf-text-2);
+  }
+  html .text-slate-600,
+  html .text-slate-500 {
+    color: var(--pf-text-muted);
+  }
+
+  html .border-slate-100,
+  html .border-slate-200 {
+    border-color: var(--pf-border-soft);
+  }
+  html .border-slate-300,
+  html .border-slate-400 {
+    border-color: var(--pf-border);
+  }
+  html .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+  html .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: var(--pf-border-soft);
+  }
+
+  /* Accent and status tints (indigo is remapped to the primary colour). */
+  html .bg-indigo-50 {
+    background-color: var(--pf-badge-bg);
+  }
+  html .text-indigo-800,
+  html .text-indigo-700,
+  html .text-indigo-600 {
+    color: var(--pf-primary);
+  }
+  html .bg-emerald-50,
+  html .bg-emerald-100 {
+    background-color: rgba(34, 197, 94, 0.12);
+  }
+  html .text-emerald-900,
+  html .text-emerald-800,
+  html .text-emerald-700,
+  html .text-emerald-600 {
+    color: var(--pf-success-text);
+  }
+  html .border-emerald-200 {
+    border-color: rgba(34, 197, 94, 0.35);
+  }
+  html .bg-rose-50,
+  html .bg-rose-100 {
+    background-color: rgb(var(--pf-primary-rgb) / 0.1);
+  }
+  html .text-rose-900,
+  html .text-rose-800,
+  html .text-rose-700,
+  html .text-rose-600 {
+    color: var(--pf-danger-text);
+  }
+  html .border-rose-200 {
+    border-color: rgb(var(--pf-primary-rgb) / 0.35);
+  }
+  html .bg-amber-50,
+  html .bg-amber-100 {
+    background-color: rgb(var(--pf-secondary-rgb) / 0.12);
+  }
+  html .text-amber-900,
+  html .text-amber-800,
+  html .text-amber-700 {
+    color: var(--pf-warning-text);
+  }
+  html .border-amber-200 {
+    border-color: rgb(var(--pf-secondary-rgb) / 0.4);
+  }
+
+  /* Plain form fields inherit the field look. */
+  html input:not([type='checkbox']):not([type='radio']):not(.pf-input),
+  html select:not(.pf-input),
+  html textarea:not(.pf-input) {
+    background-color: var(--pf-glass);
+    color: var(--pf-text);
+    border-color: var(--pf-border);
+  }
+  html input:disabled:not(.pf-input),
+  html select:disabled:not(.pf-input),
+  html textarea:disabled:not(.pf-input) {
+    background-color: var(--pf-field-disabled);
+    color: var(--pf-text-muted);
+  }
+}
