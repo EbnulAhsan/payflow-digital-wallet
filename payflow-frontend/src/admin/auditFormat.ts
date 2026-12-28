@@ -13,8 +13,8 @@ export const ACTION_LABEL: Record<AuditAction, string> = {
   AGENT_CREATED: 'Agent created',
   PASSWORD_CHANGED: 'Password changed',
   FUND_ALLOCATED: 'Funds allocated',
-  SEND_MONEY_COMPLETED: 'Money sent',
   CASH_IN_COMPLETED: 'Cash-in',
+  SEND_MONEY_COMPLETED: 'Money sent',
   CASHOUT_CANCELLED: 'Cash-out cancelled',
 };
 
@@ -40,8 +40,8 @@ export const ACTION_TONE: Record<AuditAction, string> = {
   AGENT_CREATED: BLUE,
   PASSWORD_CHANGED: BLUE,
   FUND_ALLOCATED: VIOLET,
-  SEND_MONEY_COMPLETED: VIOLET,
   CASH_IN_COMPLETED: VIOLET,
+  SEND_MONEY_COMPLETED: VIOLET,
   CASHOUT_CANCELLED: AMBER,
 };
 
@@ -84,10 +84,10 @@ const FIELD_LABEL: Record<string, string> = {
   recipientId: 'Recipient ID',
   agentId: 'Agent ID',
   agentWalletBalance: 'Agent float',
-  senderWalletBalance: 'Sender balance',
-  recipientWalletBalance: 'Recipient balance',
   customerWalletBalance: 'Customer balance',
   customerId: 'Customer ID',
+  senderWalletBalance: 'Sender balance',
+  recipientWalletBalance: 'Recipient balance',
   treasuryBalance: 'Treasury',
 };
 
