@@ -85,7 +85,18 @@ export default function AllocateFundsModal({
           onDone(result);
         },
         onError: (error) => {
-          const code = readProblem(error)?.code;
+          const problem = readProblem(error);
+          // A rule refused it and the server stored that answer under this
+          // key, so trying again (say, after reactivating the agent) must
+          // use a new one, or it would only get the same refusal back.
+          if (
+            problem?.status === 422 ||
+            problem?.status === 403 ||
+            problem?.status === 404
+          ) {
+            attempt.current = null;
+          }
+          const code = problem?.code;
           const field = code ? FIELD_ERRORS[code] : undefined;
           if (field) {
             // The mistake is in the form, so go back to it.

@@ -377,6 +377,53 @@ describe('Allocate funds dialog', () => {
     expect(keys[2]).not.toBe(keys[0]);
   });
 
+  it('uses a new key after a refusal, so a retry is not answered with the stored refusal (WAL-23)', async () => {
+    post
+      .mockRejectedValueOnce(
+        problem(
+          422,
+          'RECIPIENT_INACTIVE',
+          'The agent is INACTIVE; only an ACTIVE agent can receive funds',
+        ),
+      )
+      .mockRejectedValueOnce(new AxiosError('Network Error'));
+    const dialog = await openDialog();
+
+    await fill(dialog, { agent: '2', amount: '500', note: 'Top-up' });
+    await confirm(dialog);
+    await dialog.findByText(/only an ACTIVE agent can receive funds/);
+    // Say the agent was reactivated: the same values are sent again.
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Review allocation' }),
+    );
+    await confirm(dialog);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+
+    const keys = post.mock.calls.map(
+      (call) =>
+        (call[2] as { headers: Record<string, string> }).headers[
+          'Idempotency-Key'
+        ],
+    );
+    expect(keys[1]).toMatch(UUID);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('sends one request when Confirm is double-clicked (WAL-23)', async () => {
+    post.mockReturnValue(new Promise(() => {}));
+    const dialog = await openDialog();
+
+    await fill(dialog, { agent: '2', amount: '500', note: 'Top-up' });
+    await userEvent.dblClick(
+      dialog.getByRole('button', { name: 'Confirm allocation' }),
+    );
+
+    expect(
+      await dialog.findByRole('button', { name: 'Allocating…' }),
+    ).toBeDisabled();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it('finds an agent by name or by number', async () => {
     const dialog = await openDialog();
     const options = () =>
