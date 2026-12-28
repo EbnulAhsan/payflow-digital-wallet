@@ -185,7 +185,7 @@ function UserEditor({ user }: { user: UserSummary }) {
         <div className="flex min-w-0 items-center gap-4">
           <div
             aria-hidden="true"
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-indigo-700 text-xl font-bold text-white"
+            className="pf-avatar !h-14 !w-14 !cursor-default text-xl"
           >
             {user.fullName.trim().charAt(0).toUpperCase() || '?'}
           </div>

@@ -9,7 +9,6 @@ import { useAuth } from '../auth/useAuth';
 import { api } from '../lib/api';
 import { problemMessage, readProblem } from '../lib/problem';
 import { setPasswordSchema, type SetPasswordFormValues } from '../schemas/auth';
-import Blobs from '../components/Blobs';
 import ThemeToggle from '../components/ThemeToggle';
 import WalletMark from '../components/WalletMark';
 
@@ -80,8 +79,7 @@ export default function SetPassword() {
     readProblem(change.error)?.code !== 'CURRENT_PASSWORD_WRONG';
 
   return (
-    <div className="pf-app flex items-center justify-center p-4">
-      <Blobs />
+    <div className="pf-app pf-glow flex items-center justify-center p-4">
       <div className="pf-above absolute right-4 top-4">
         <ThemeToggle />
       </div>

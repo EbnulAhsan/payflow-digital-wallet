@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import Blobs from './Blobs';
 import Icon from './Icon';
 import Logo from './Logo';
 import WalletMark from './WalletMark';
 import ThemeToggle from './ThemeToggle';
 
-// Frame for the public pages (landing, sign in, register): blob background
-// and a navbar with the logo, theme toggle, Sign In and Register.
+// Frame for the public pages (landing, sign in, register): soft glows on
+// the page background and a navbar with the logo, theme toggle, Sign In and Register.
 export default function PublicLayout({
   page,
   children,
@@ -16,8 +15,7 @@ export default function PublicLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="pf-app">
-      <Blobs />
+    <div className="pf-app pf-glow">
       <header className="pf-above">
         <nav
           aria-label="Site"
