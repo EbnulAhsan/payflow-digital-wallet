@@ -109,17 +109,14 @@ export default function AdminAllocations() {
       </div>
 
       {page && (
-        <section
-          aria-label="Treasury"
-          className="rounded-2xl bg-indigo-900 p-5 text-white shadow-lg"
-        >
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-200">
+        <section aria-label="Treasury" className="pf-balance-card p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-white/85">
             Treasury balance
           </p>
           <p className="mt-1 text-2xl font-extrabold tabular-nums sm:text-3xl">
             {signedBdt(page.treasuryBalance)}
           </p>
-          <p className="mt-1 text-xs text-indigo-200">
+          <p className="mt-1 text-xs text-white/85">
             The minus of all money issued to agents (BR-03).
           </p>
         </section>
