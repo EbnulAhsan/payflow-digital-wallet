@@ -76,7 +76,11 @@ describeWithDb('FR-ADM-07 audit trail against PostgreSQL', () => {
     };
   };
   const rowsAbout = async (entityId: string) =>
-    prisma.auditLog.count({ where: { entityId: BigInt(entityId) } });
+    // User and transaction IDs come from separate sequences and overlap, so
+    // count only the rows about this user.
+    prisma.auditLog.count({
+      where: { entityType: 'USER', entityId: BigInt(entityId) },
+    });
 
   async function register(label: string) {
     const response = await http()
