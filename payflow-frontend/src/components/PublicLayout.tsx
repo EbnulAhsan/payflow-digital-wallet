@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
 import Logo from './Logo';
+import PointerGlow from './PointerGlow';
 import WalletMark from './WalletMark';
 import ThemeToggle from './ThemeToggle';
 
@@ -16,6 +17,7 @@ export default function PublicLayout({
 }) {
   return (
     <div className="pf-app pf-glow">
+      {page === 'landing' && <PointerGlow />}
       <header className="pf-above">
         <nav
           aria-label="Site"
