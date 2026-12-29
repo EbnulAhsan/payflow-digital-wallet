@@ -22,6 +22,7 @@ import {
   type SendMoneyFormValues,
 } from '../schemas/sendMoney';
 import BalanceCard from '../wallet/BalanceCard';
+import { useWallet } from '../wallet/walletApi';
 
 const FIELD_ERRORS: Record<string, keyof SendMoneyFormValues> = {
   INVALID_RECIPIENT: 'toWalletNumber',
@@ -33,13 +34,28 @@ const FIELD_ERRORS: Record<string, keyof SendMoneyFormValues> = {
   AMOUNT_ABOVE_MAX: 'amount',
 };
 
+function subtractBdt(balance: string, amount: string): string {
+  const toMinorUnits = (value: string) => {
+    const [whole, fraction = ''] = value.split('.');
+    return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2));
+  };
+  const difference = toMinorUnits(balance) - toMinorUnits(amount);
+  const negative = difference < 0n;
+  const absolute = negative ? -difference : difference;
+  const whole = (absolute / 100n).toString();
+  const fraction = (absolute % 100n).toString().padStart(2, '0');
+  return `${negative ? '-' : ''}${whole}.${fraction}`;
+}
+
 // FR-TXN-02: preview the recipient and require confirmation before sending.
 export default function SendMoney() {
   const sendMoney = useSendMoney();
+  const wallet = useWallet();
   const attempt = useRef<{ values: string; key: string } | null>(null);
   const [review, setReview] = useState<{
     values: SendMoneyFormValues;
     recipient: SendMoneyRecipient;
+    balance: string;
   } | null>(null);
   const [done, setDone] = useState<SendMoneyResult | null>(null);
   const {
@@ -97,8 +113,10 @@ export default function SendMoney() {
     : null;
   const numberIsValid = /^01[3-9]\d{8}$/.test(enteredNumber);
   const canReview =
-    !numberIsValid ||
-    (recipient.data?.walletNumber === enteredNumber && !recipient.isFetching);
+    wallet.data !== undefined &&
+    (!numberIsValid ||
+      (recipient.data?.walletNumber === enteredNumber &&
+        !recipient.isFetching));
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -151,6 +169,10 @@ export default function SendMoney() {
               <dd className="tabular-nums font-semibold text-slate-900">
                 {formatBdt(review.values.amount)}
               </dd>
+              <dt className="text-slate-600">Balance after send</dt>
+              <dd className="tabular-nums font-semibold text-slate-900">
+                {formatBdt(subtractBdt(review.balance, review.values.amount))}
+              </dd>
               {review.values.note && (
                 <>
                   <dt className="text-slate-600">Note</dt>
@@ -190,10 +212,17 @@ export default function SendMoney() {
               sendMoney.reset();
               void handleSubmit((values) => {
                 setDone(null);
-                if (recipient.data?.walletNumber !== values.toWalletNumber) {
+                if (
+                  !wallet.data ||
+                  recipient.data?.walletNumber !== values.toWalletNumber
+                ) {
                   return;
                 }
-                setReview({ values, recipient: recipient.data });
+                setReview({
+                  values,
+                  recipient: recipient.data,
+                  balance: wallet.data.balance,
+                });
               })(event);
             }}
             className="space-y-4"

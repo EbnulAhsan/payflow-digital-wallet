@@ -108,6 +108,17 @@ describe('Send money screen (FR-TXN-02)', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('shows the balance after send in the review before confirming', async () => {
+    await fillAndReview();
+
+    expect(screen.getByText('Balance after send')).toBeInTheDocument();
+    expect(
+      screen.getByText('৳ 5,000.00', { selector: 'dd' }),
+    ).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+    expect(await confirm()).toBeEnabled();
+  });
+
   it('does not send until confirmed, then shows the reference and new balance', async () => {
     post.mockResolvedValue({ data: result });
     const user = await fillAndReview();
