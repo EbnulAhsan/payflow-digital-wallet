@@ -48,9 +48,13 @@ function renderCashIn(queryClient = new QueryClient()) {
   return queryClient;
 }
 
-async function fillAndReview(number = '01711000001', amount = '5000') {
+async function fillAndReview(
+  number = '01711000001',
+  amount = '5000',
+  queryClient = new QueryClient(),
+) {
   const user = userEvent.setup();
-  renderCashIn();
+  renderCashIn(queryClient);
   await user.type(screen.getByLabelText('Customer wallet number'), number);
   if (/^01[3-9]\d{8}$/.test(number)) {
     await screen.findByText(/Customer: Rahim U\*\*\*/);
@@ -125,6 +129,41 @@ describe('Cash-in screen (FR-TXN-01)', () => {
       { toWalletNumber: '01711000001', amount: '5000' },
       expect.anything(),
     );
+  });
+
+  it('keeps the successful float when its wallet refresh fails', async () => {
+    let walletRequests = 0;
+    get.mockImplementation((url: string) => {
+      if (url === '/wallet') {
+        walletRequests += 1;
+        return walletRequests === 1
+          ? Promise.resolve({
+              data: { walletNumber: '01811000001', balance: '100000.00' },
+            })
+          : Promise.reject(new AxiosError('wallet refresh failed'));
+      }
+      return Promise.resolve({
+        data: {
+          walletNumber: '01711000001',
+          name: 'Rahim U***',
+          role: 'CUSTOMER',
+        },
+      });
+    });
+    post.mockResolvedValue({ data: result });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = await fillAndReview('01711000001', '5000', queryClient);
+    await user.click(await confirm());
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'PF-20261110-7Q2K9XAB',
+    );
+    expect(queryClient.getQueryData(['wallet'])).toEqual({
+      walletNumber: '01811000001',
+      balance: '95000.00',
+    });
   });
 
   it.each([

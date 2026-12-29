@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { readProblem } from '../lib/problem';
 import type { CashInFormValues } from '../schemas/cashIn';
+import type { Wallet } from '../wallet/walletApi';
 
 export interface CashInRecipient {
   walletNumber: string;
@@ -54,6 +55,16 @@ export function useCashIn() {
         { headers: { 'Idempotency-Key': idempotencyKey } },
       );
       return data;
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData<Wallet>(['wallet'], (wallet) =>
+        wallet
+          ? { ...wallet, balance: result.balanceAfter }
+          : {
+              walletNumber: result.from.walletNumber,
+              balance: result.balanceAfter,
+            },
+      );
     },
     onError: (error, { values }) => {
       if (readProblem(error)?.code === 'INVALID_RECIPIENT') {

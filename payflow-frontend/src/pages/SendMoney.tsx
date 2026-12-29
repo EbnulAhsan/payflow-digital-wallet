@@ -55,7 +55,6 @@ export default function SendMoney() {
   const [review, setReview] = useState<{
     values: SendMoneyFormValues;
     recipient: SendMoneyRecipient;
-    balance: string;
   } | null>(null);
   const [done, setDone] = useState<SendMoneyResult | null>(null);
   const {
@@ -113,7 +112,7 @@ export default function SendMoney() {
     : null;
   const numberIsValid = /^01[3-9]\d{8}$/.test(enteredNumber);
   const canReview =
-    wallet.data !== undefined &&
+    !(wallet.data !== undefined && wallet.isFetching) &&
     (!numberIsValid ||
       (recipient.data?.walletNumber === enteredNumber &&
         !recipient.isFetching));
@@ -169,10 +168,16 @@ export default function SendMoney() {
               <dd className="tabular-nums font-semibold text-slate-900">
                 {formatBdt(review.values.amount)}
               </dd>
-              <dt className="text-slate-600">Balance after send</dt>
-              <dd className="tabular-nums font-semibold text-slate-900">
-                {formatBdt(subtractBdt(review.balance, review.values.amount))}
-              </dd>
+              {wallet.data && (
+                <>
+                  <dt className="text-slate-600">Balance after send</dt>
+                  <dd className="tabular-nums font-semibold text-slate-900">
+                    {formatBdt(
+                      subtractBdt(wallet.data.balance, review.values.amount),
+                    )}
+                  </dd>
+                </>
+              )}
               {review.values.note && (
                 <>
                   <dt className="text-slate-600">Note</dt>
@@ -212,17 +217,10 @@ export default function SendMoney() {
               sendMoney.reset();
               void handleSubmit((values) => {
                 setDone(null);
-                if (
-                  !wallet.data ||
-                  recipient.data?.walletNumber !== values.toWalletNumber
-                ) {
+                if (recipient.data?.walletNumber !== values.toWalletNumber) {
                   return;
                 }
-                setReview({
-                  values,
-                  recipient: recipient.data,
-                  balance: wallet.data.balance,
-                });
+                setReview({ values, recipient: recipient.data });
               })(event);
             }}
             className="space-y-4"
