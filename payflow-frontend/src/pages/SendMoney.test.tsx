@@ -44,10 +44,11 @@ async function fillAndReview(
   number = '01711000002',
   amount = '3000',
   note = 'Rent share',
+  queryClient = new QueryClient(),
 ) {
   const user = userEvent.setup();
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <SendMoney />
     </QueryClientProvider>,
   );
@@ -106,6 +107,113 @@ describe('Send money screen (FR-TXN-02)', () => {
     await user.click(screen.getByRole('button', { name: 'Review transfer' }));
     expect(screen.getByText('Karim H*** (CUSTOMER)')).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it('shows the balance after send in the review before confirming', async () => {
+    await fillAndReview();
+
+    expect(screen.getByText('Balance after send')).toBeInTheDocument();
+    expect(
+      screen.getByText('৳ 5,000.00', { selector: 'dd' }),
+    ).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+    expect(await confirm()).toBeEnabled();
+  });
+
+  it('can review and send when the wallet balance fails to load', async () => {
+    get.mockImplementation((url: string) =>
+      url === '/wallet'
+        ? Promise.reject(new AxiosError('wallet unavailable'))
+        : Promise.resolve({
+            data: {
+              walletNumber: '01711000002',
+              name: 'Karim H***',
+              role: 'CUSTOMER',
+            },
+          }),
+    );
+    post.mockResolvedValue({ data: result });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: { queries: { retry: false } },
+          })
+        }
+      >
+        <SendMoney />
+      </QueryClientProvider>,
+    );
+
+    await user.type(
+      screen.getByLabelText('Recipient wallet number'),
+      '01711000002',
+    );
+    await screen.findByText(/Customer: Karim H\*\*\*/);
+    await user.type(screen.getByLabelText(/Amount/), '3000');
+    await screen.findByText('Your balance could not be loaded.');
+    await user.click(screen.getByRole('button', { name: 'Review transfer' }));
+
+    expect(await confirm()).toBeEnabled();
+    expect(screen.queryByText('Balance after send')).not.toBeInTheDocument();
+    await user.click(await confirm());
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'PF-20261110-7Q2K9XAB',
+    );
+    expect(post).toHaveBeenCalledWith(
+      '/transactions/send',
+      expect.objectContaining({ toWalletNumber: '01711000002' }),
+      expect.any(Object),
+    );
+  });
+
+  it('uses the successful send balance for the next review while refresh fails', async () => {
+    let walletRequests = 0;
+    get.mockImplementation((url: string) => {
+      if (url === '/wallet') {
+        walletRequests += 1;
+        return walletRequests === 1
+          ? Promise.resolve({
+              data: { walletNumber: '01711000001', balance: '8000.00' },
+            })
+          : Promise.reject(new AxiosError('wallet refresh failed'));
+      }
+      return Promise.resolve({
+        data: {
+          walletNumber: '01711000002',
+          name: 'Karim H***',
+          role: 'CUSTOMER',
+        },
+      });
+    });
+    post.mockResolvedValue({ data: result });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = await fillAndReview(
+      '01711000002',
+      '3000',
+      'Rent share',
+      queryClient,
+    );
+    await user.click(await confirm());
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'PF-20261110-7Q2K9XAB',
+    );
+
+    await user.type(
+      screen.getByLabelText('Recipient wallet number'),
+      '01711000002',
+    );
+    await user.type(screen.getByLabelText(/Amount/), '1000');
+    await user.click(screen.getByRole('button', { name: 'Review transfer' }));
+
+    expect(
+      screen.getByText(/4,000\.00/, { selector: 'dd' }),
+    ).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
   });
 
   it('does not send until confirmed, then shows the reference and new balance', async () => {

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import type { SendMoneyFormValues } from '../schemas/sendMoney';
+import type { Wallet } from './walletApi';
 
 export interface SendMoneyRecipient {
   walletNumber: string;
@@ -53,6 +54,16 @@ export function useSendMoney() {
         { headers: { 'Idempotency-Key': idempotencyKey } },
       );
       return data;
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData<Wallet>(['wallet'], (wallet) =>
+        wallet
+          ? { ...wallet, balance: result.balanceAfter }
+          : {
+              walletNumber: result.from.walletNumber,
+              balance: result.balanceAfter,
+            },
+      );
     },
     onSettled: () =>
       Promise.all([
