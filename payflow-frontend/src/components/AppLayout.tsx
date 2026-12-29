@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import Blobs from './Blobs';
 import Icon, { type IconName } from './Icon';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
@@ -67,8 +66,6 @@ export default function AppLayout() {
 
   return (
     <div className="pf-app">
-      <Blobs />
-
       <aside className="pf-sidebar">
         <div className="px-2 pb-5">
           <Logo to={HOME_PATH[user.role]} />
