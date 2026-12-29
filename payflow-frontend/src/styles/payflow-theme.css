@@ -79,24 +79,6 @@
   --pf-field-disabled: #332c29;
   --pf-row-hover: #4a403b;
   --pf-sidebar: var(--pf-surface);
-  /* Landing page footer */
-  --pf-footer-border: #4a403b;
-  --pf-footer-icon-bg: rgba(255, 255, 255, 0.1);
-  --pf-word-a: #ff7f92;
-  --pf-word-b: #ffb9c3;
-  --pf-footer-bg:
-    radial-gradient(
-      75% 110% at 92% 118%,
-      rgba(215, 185, 160, 0.2) 0%,
-      rgba(215, 185, 160, 0.09) 50%,
-      rgba(215, 185, 160, 0) 90%
-    ),
-    radial-gradient(
-      70% 80% at 12% 120%,
-      rgba(200, 170, 150, 0.18) 0%,
-      rgba(200, 170, 150, 0) 100%
-    ),
-    #251f1c;
   color-scheme: dark;
 }
 
@@ -154,23 +136,6 @@
   --pf-field-disabled: #fdf2f0;
   --pf-row-hover: #fff0ee;
   --pf-sidebar: var(--pf-surface);
-  --pf-footer-border: #fbdfe2;
-  --pf-footer-icon-bg: rgba(234, 88, 12, 0.11);
-  --pf-word-a: #ea580c;
-  --pf-word-b: #f98316;
-  --pf-footer-bg:
-    radial-gradient(
-      70% 105% at 96% 116%,
-      rgba(249, 115, 22, 0.22) 0%,
-      rgba(249, 115, 22, 0.11) 50%,
-      rgba(249, 115, 22, 0) 92%
-    ),
-    radial-gradient(
-      75% 95% at 30% 125%,
-      rgba(250, 190, 30, 0.26) 0%,
-      rgba(250, 190, 30, 0) 100%
-    ),
-    #ffffff;
   color-scheme: light;
 }
 
@@ -1401,87 +1366,20 @@ textarea.pf-input {
   backdrop-filter: blur(14px);
 }
 
-/* ---------- Landing page footer ---------- */
-.pf-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 30px;
-  width: 100%;
-  overflow: hidden;
-  padding: 40px 48px 24px;
-  border-radius: 40px 40px 0 0;
-  border-top: 1px solid var(--pf-footer-border);
-  background: var(--pf-footer-bg);
-  color: var(--pf-text);
-}
-/* The background runs edge to edge; the links and the word line up with
-   the page content (pf-container), so the word does not grow huge on
-   wide screens. */
-.pf-footer > * {
-  width: 100%;
-  max-width: 1184px;
-  margin-inline: auto;
-}
-.pf-footer-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-}
-.pf-footer-cols {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 64px;
-}
-.pf-footer-col {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pf-footer-link {
-  display: inline-flex;
-  min-height: 38px;
-  align-items: center;
-  color: var(--pf-text);
-  font-size: 17px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: color 200ms;
-}
-.pf-footer-link:hover {
-  color: var(--pf-primary);
-}
-.pf-footer-copy {
-  display: flex;
-  min-height: 38px;
-  align-items: center;
-  margin: 0;
-  color: var(--pf-text-2);
-  font-size: 15px;
-}
-.footer-word {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
+/* ---------- Landing page: light that follows the mouse ---------- */
+/* Fixed behind the content (pf-above is z-index 1); PointerGlow moves it. */
+.pf-pointer-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
   pointer-events: none;
-}
-.footer-word .ltr {
-  transition:
-    transform 0.35s ease-out,
-    opacity 0.35s ease-out;
-}
-@media (max-width: 640px) {
-  .pf-footer {
-    padding: 24px 22px;
-  }
-  .pf-footer-cols {
-    gap: 8px 40px;
-  }
+  background: radial-gradient(
+    520px circle at var(--pf-mx, 50%) var(--pf-my, 50%),
+    color-mix(in srgb, var(--pf-primary) 14%, transparent),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 400ms ease;
 }
 
 /* ---------- Reduced motion ---------- */

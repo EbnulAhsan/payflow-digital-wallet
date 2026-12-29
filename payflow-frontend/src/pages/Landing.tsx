@@ -2,7 +2,6 @@ import { Link, Navigate } from 'react-router-dom';
 import { HOME_PATH } from '../auth/roleAccess';
 import { useAuth } from '../auth/useAuth';
 import Icon from '../components/Icon';
-import LandingFooter from '../components/LandingFooter';
 import PublicLayout from '../components/PublicLayout';
 
 // Public entry point. A signed-in user goes straight to their home screen.
@@ -42,7 +41,6 @@ export default function Landing() {
 
         <HeroArt />
       </main>
-      <LandingFooter />
     </PublicLayout>
   );
 }
