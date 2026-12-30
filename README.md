@@ -25,6 +25,7 @@ Please check the respective README files in the folders above for detailed setup
 
 - Vercel hosts the app as two projects: the API (root directory `payflow-backend`) and the web app (root directory `payflow-frontend`).
 - Neon hosts PostgreSQL in the project `payflow` with a `production` branch and a `staging` branch. The database must be named `payflow_db`, because migration 001 grants access on that name.
+- The API runs in Vercel's Singapore region (`sin1`, set in `payflow-backend/vercel.json`), next to the Neon database. Keep them in the same region: every query crosses the distance between them, and a money transfer makes about a dozen queries while it holds the wallet lock.
 - The web app calls the API at the same origin (`/api/v1`). A rewrite in `payflow-frontend/vercel.json` forwards `/api` to the API project, so the Secure refresh cookie keeps working.
 - Staging web: https://payflow-digital-wallet-web-staging.vercel.app
 - Production web: https://payflow-digital-wallet-web.vercel.app
