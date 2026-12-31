@@ -1,0 +1,161 @@
+import { randomInt } from 'node:crypto';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { readWalletEnv, type WalletEnv } from '../fixtures/walletEnv';
+import {
+  fillSecret,
+  logIn,
+  submitSecrets,
+  waitForLoginWindow,
+} from '../fixtures/walletLogin';
+
+const REFERENCE = /^PF-\d{8}-[A-Z0-9]{8}$/;
+
+function newCustomer(firstName: string) {
+  const digits = String(randomInt(100_000_000)).padStart(8, '0');
+  return {
+    fullName: `${firstName} E2E${digits}`,
+    mobile: `019${digits}`,
+    email: `${firstName.toLowerCase()}.${digits}@example.com`,
+  };
+}
+type Customer = ReturnType<typeof newCustomer>;
+
+const newPage = async (browser: Browser) =>
+  (await browser.newContext()).newPage();
+
+// Uses the menu: a page reload would need another session refresh.
+const openFromMenu = (page: Page, name: string) =>
+  page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name, exact: true })
+    .click();
+
+async function register(page: Page, customer: Customer, password: string) {
+  await page.goto('/register');
+  await page.getByRole('button', { name: 'Customer', exact: true }).click();
+  await page.getByLabel('Full Name').fill(customer.fullName);
+  await page.getByLabel('Mobile (11 Digits)').fill(customer.mobile);
+  await page.getByLabel('Email Address').fill(customer.email);
+  const passwordInput = page.getByLabel('Password', { exact: true });
+  await fillSecret(passwordInput, password);
+  await submitSecrets(
+    page,
+    'register',
+    page.getByRole('button', { name: 'Submit for Activation' }),
+    [passwordInput],
+  );
+  await expect(page.getByRole('status')).toContainText(
+    'Your account is pending activation',
+  );
+}
+
+async function activate(page: Page, customer: Customer) {
+  await page.getByLabel('Name or mobile').fill(customer.mobile);
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const row = page.getByRole('row').filter({ hasText: customer.mobile });
+  await expect(row.getByText('Pending', { exact: true })).toBeVisible();
+  await row
+    .getByRole('button', { name: `Activate ${customer.fullName}`, exact: true })
+    .click();
+  await expect(
+    page.getByText(`${customer.fullName} is now active and has a wallet.`),
+  ).toBeVisible();
+  await expect(row.getByText('Active', { exact: true })).toBeVisible();
+}
+
+const expectBalance = (page: Page, balance: string) =>
+  expect(
+    page
+      .getByRole('region', { name: 'Available balance', exact: true })
+      .getByText(balance, { exact: true }),
+  ).toBeVisible();
+
+test.describe('Wallet flow (WAL-40)', () => {
+  let env: WalletEnv;
+
+  // Runs before any page exists, so a wrong BASE_URL never gets a request.
+  test.beforeAll(() => {
+    env = readWalletEnv();
+  });
+
+  test('register, activate, cash-in and send money', async ({
+    browser,
+  }, testInfo) => {
+    await waitForLoginWindow(testInfo);
+
+    const rahim = newCustomer('Rahim');
+    const karim = newCustomer('Karim');
+    const rahimPage = await newPage(browser);
+    const karimPage = await newPage(browser);
+
+    await test.step('Rahim and Karim register and are PENDING', async () => {
+      await register(rahimPage, rahim, env.CUSTOMER_PASSWORD);
+      await register(karimPage, karim, env.CUSTOMER_PASSWORD);
+    });
+
+    await test.step('Rahim cannot log in while PENDING', async () => {
+      await logIn(
+        rahimPage,
+        testInfo,
+        rahim.mobile,
+        env.CUSTOMER_PASSWORD,
+        403,
+      );
+      await expect(rahimPage.getByRole('alert')).toContainText(
+        'Your account is not active yet',
+      );
+      await expect(rahimPage).toHaveURL(/\/login$/);
+    });
+
+    await test.step('Admin activates both customers', async () => {
+      const page = await newPage(browser);
+      await logIn(page, testInfo, env.ADMIN_MOBILE, env.ADMIN_PASSWORD);
+      await openFromMenu(page, 'Users');
+      await activate(page, rahim);
+      await activate(page, karim);
+    });
+
+    await test.step('Agent cashes in 5,000 BDT to Rahim', async () => {
+      const page = await newPage(browser);
+      await logIn(page, testInfo, env.AGENT_MOBILE, env.AGENT_PASSWORD);
+      await expect(
+        page,
+        'the agent must have replaced the temporary password',
+      ).toHaveURL(/\/agent$/);
+      await openFromMenu(page, 'Cash-in');
+      await page.getByLabel('Customer wallet number').fill(rahim.mobile);
+      await expect(page.getByText(/^Customer: Rahim /)).toBeVisible();
+      await page.getByLabel('Amount (৳)').fill('5000');
+      await page.getByRole('button', { name: 'Review cash-in' }).click();
+      await page.getByRole('button', { name: 'Confirm cash-in' }).click();
+      const result = page
+        .getByRole('status')
+        .filter({ hasText: '৳ 5,000.00 deposited to Rahim' });
+      await expect(result.getByText(REFERENCE)).toBeVisible();
+    });
+
+    await test.step('Rahim has 5,000.00 and sends 3,000 BDT to Karim', async () => {
+      await logIn(rahimPage, testInfo, rahim.mobile, env.CUSTOMER_PASSWORD);
+      await expectBalance(rahimPage, '৳ 5,000.00');
+
+      await openFromMenu(rahimPage, 'Send');
+      await rahimPage.getByLabel('Recipient wallet number').fill(karim.mobile);
+      await expect(rahimPage.getByText(/^Customer: Karim /)).toBeVisible();
+      await rahimPage.getByLabel('Amount (৳)').fill('3000');
+      await rahimPage.getByRole('button', { name: 'Review transfer' }).click();
+      await rahimPage.getByRole('button', { name: 'Confirm send' }).click();
+      const result = rahimPage
+        .getByRole('status')
+        .filter({ hasText: '৳ 3,000.00 sent to Karim' });
+      await expect(result.getByText(REFERENCE)).toBeVisible();
+
+      await openFromMenu(rahimPage, 'Home');
+      await expectBalance(rahimPage, '৳ 2,000.00');
+    });
+
+    await test.step('Karim has 3,000.00', async () => {
+      await logIn(karimPage, testInfo, karim.mobile, env.CUSTOMER_PASSWORD);
+      await expectBalance(karimPage, '৳ 3,000.00');
+    });
+  });
+});

@@ -1,0 +1,55 @@
+name: E2E Wallet Flow (Playwright)
+
+# WAL-40: register, activate, cash-in and send money on the deployed staging
+# site. It tests what staging runs now, not the code of the pull request.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time on staging; a run that has started is never cancelled.
+concurrency:
+  group: e2e-staging
+  cancel-in-progress: false
+
+jobs:
+  wallet-flow:
+    name: Wallet flow on staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Run the wallet flow
+        run: npx playwright test --project=wallet
+        env:
+          BASE_URL: ${{ secrets.BASE_URL }}
+          ADMIN_MOBILE: ${{ secrets.ADMIN_MOBILE }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          AGENT_MOBILE: ${{ secrets.AGENT_MOBILE }}
+          AGENT_PASSWORD: ${{ secrets.AGENT_PASSWORD }}
+          CUSTOMER_PASSWORD: ${{ secrets.CUSTOMER_PASSWORD }}
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-wallet
+          path: e2e/playwright-report
+          if-no-files-found: ignore
+          retention-days: 14
