@@ -286,6 +286,18 @@ describe('Send money screen (FR-TXN-02)', () => {
     expect(keyOf(1)).toBe(keyOf(0));
   });
 
+  it('sends one request when Confirm is double-clicked (WAL-23)', async () => {
+    post.mockReturnValue(new Promise(() => {}));
+    const user = await fillAndReview();
+
+    await user.dblClick(await confirm());
+
+    expect(
+      await screen.findByRole('button', { name: 'Sending…' }),
+    ).toBeDisabled();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it('does not allow review when recipient lookup rejects the number', async () => {
     get.mockImplementation((url: string) =>
       url === '/wallet'

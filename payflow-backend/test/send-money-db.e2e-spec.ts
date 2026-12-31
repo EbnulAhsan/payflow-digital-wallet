@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { UserRole, UserStatus } from '@prisma/client';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -77,17 +78,35 @@ describeWithDb('WAL-20 send money against PostgreSQL', () => {
     return customer;
   }
 
-  const send = (token: string, body: object, key = randomUUID()) =>
-    http()
+  const send = (
+    token: string,
+    body: object,
+    key: string | null = randomUUID(),
+  ) => {
+    const call = http()
       .post('/api/v1/transactions/send')
-      .set('Authorization', `Bearer ${token}`)
-      .set('Idempotency-Key', key)
-      .send(body);
+      .set('Authorization', `Bearer ${token}`);
+    return (key === null ? call : call.set('Idempotency-Key', key)).send(body);
+  };
+
+  /** COMPLETED transactions into a wallet: a replay must not add one. */
+  const completedTo = async (walletId?: bigint) =>
+    Number(
+      (
+        await prisma.$queryRaw<{ count: bigint }[]>`
+          SELECT count(*) AS count FROM transactions
+          WHERE to_wallet_id = ${walletId!} AND status = 'COMPLETED'`
+      )[0].count,
+    );
 
   const balanceOf = async (walletId?: bigint) =>
     (
       await prisma.wallet.findUniqueOrThrow({ where: { id: walletId! } })
     ).balance.toFixed(2);
+
+  /** A token without a login, as in account-db.e2e-spec.ts. */
+  const tokenFor = (id: bigint) =>
+    app.get(JwtService, { strict: false }).signAsync({ sub: id.toString() });
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -248,5 +267,119 @@ describeWithDb('WAL-20 send money against PostgreSQL', () => {
       BigInt(firstBalance.replace('.', '')) +
         BigInt(secondBalance.replace('.', '')),
     ).toBe(90_000n);
+  });
+
+  describe('idempotency (FR-TXN-09, BR-09, WAL-23)', () => {
+    // One sender for the whole block, with a signed token instead of a
+    // login: logins are rate limited to 10 a minute (NFR-SEC).
+    let sender: Awaited<ReturnType<typeof createAccount>>;
+    let senderToken: string;
+    const poisha = (amount: string) => BigInt(amount.replace('.', ''));
+    const debited = async (before: string) =>
+      poisha(before) - poisha(await balanceOf(sender.walletId));
+
+    beforeAll(async () => {
+      const agent = await createAccount(UserRole.AGENT);
+      await http()
+        .post('/api/v1/admin/allocations')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          agentId: agent.id.toString(),
+          amount: '20000.00',
+          note: 'Test float',
+        })
+        .expect(201);
+      sender = await createAccount(UserRole.CUSTOMER);
+      await http()
+        .post('/api/v1/transactions/cash-in')
+        .set('Authorization', `Bearer ${await tokenFor(agent.id)}`)
+        .set('Idempotency-Key', randomUUID())
+        .send({ toWalletNumber: sender.mobile, amount: '20000.00' })
+        .expect(201);
+      senderToken = await tokenFor(sender.id);
+    });
+
+    it('answers 422 IDEMPOTENCY_KEY_REUSED for the same key with another amount', async () => {
+      const recipient = await createAccount(UserRole.CUSTOMER);
+      const before = await balanceOf(sender.walletId);
+      const key = randomUUID();
+      await send(
+        senderToken,
+        { toWalletNumber: recipient.mobile, amount: '3000.00' },
+        key,
+      ).expect(201);
+
+      const reused = await send(
+        senderToken,
+        { toWalletNumber: recipient.mobile, amount: '3500.00' },
+        key,
+      ).expect(422);
+
+      expect(reused.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+      expect(await debited(before)).toBe(300_000n);
+      expect(await balanceOf(recipient.walletId)).toBe('3000.00');
+      expect(await completedTo(recipient.walletId)).toBe(1);
+    });
+
+    it('debits once when one key is replayed 5 times (SRS 7)', async () => {
+      const recipient = await createAccount(UserRole.CUSTOMER);
+      const before = await balanceOf(sender.walletId);
+      const key = randomUUID();
+      const body = { toWalletNumber: recipient.mobile, amount: '1000.00' };
+
+      const first = await send(senderToken, body, key).expect(201);
+      for (let replay = 0; replay < 5; replay += 1) {
+        const again = await send(senderToken, body, key).expect(201);
+        expect(again.body).toEqual(first.body);
+      }
+
+      expect(await debited(before)).toBe(100_000n);
+      expect(await balanceOf(recipient.walletId)).toBe('1000.00');
+      expect(await completedTo(recipient.walletId)).toBe(1);
+    });
+
+    it('processes two simultaneous requests with one key at most once', async () => {
+      const recipient = await createAccount(UserRole.CUSTOMER);
+      const before = await balanceOf(sender.walletId);
+      const key = randomUUID();
+      const body = { toWalletNumber: recipient.mobile, amount: '700.00' };
+
+      const statuses = (
+        await Promise.all([
+          send(senderToken, body, key),
+          send(senderToken, body, key),
+        ])
+      ).map((response) => response.status);
+
+      expect(statuses).toContain(201);
+      expect(statuses.every((status) => [201, 409].includes(status))).toBe(
+        true,
+      );
+      expect(await debited(before)).toBe(70_000n);
+      expect(await balanceOf(recipient.walletId)).toBe('700.00');
+      expect(await completedTo(recipient.walletId)).toBe(1);
+    });
+
+    it.each([
+      ['missing', null],
+      ['not a UUID', 'abc-123'],
+    ])(
+      'answers 400 IDEMPOTENCY_KEY_REQUIRED when the key is %s',
+      async (_label, key) => {
+        const recipient = await createAccount(UserRole.CUSTOMER);
+        const before = await balanceOf(sender.walletId);
+
+        const response = await send(
+          senderToken,
+          { toWalletNumber: recipient.mobile, amount: '50.00' },
+          key,
+        ).expect(400);
+
+        expect(response.body.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
+        expect(await debited(before)).toBe(0n);
+        expect(await completedTo(recipient.walletId)).toBe(0);
+      },
+    );
   });
 });
