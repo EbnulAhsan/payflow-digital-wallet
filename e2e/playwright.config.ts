@@ -36,6 +36,8 @@ export default defineConfig({
     {
       name: 'wallet',
       testMatch: walletFlow,
+      // A retry would move money again and hide a flaky result.
+      retries: 0,
       timeout: 180_000,
       // Staging can be slow on the first request after a quiet period.
       expect: { timeout: 20_000 },

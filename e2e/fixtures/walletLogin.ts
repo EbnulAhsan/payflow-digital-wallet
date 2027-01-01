@@ -1,42 +1,10 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import {
   expect,
   type Locator,
   type Page,
   type Response,
-  type TestInfo,
 } from '@playwright/test';
 import { LoginPage } from '../pages/LoginPage';
-
-// The API allows 10 logins per minute per IP.
-const LOGIN_WINDOW_MS = 60_000;
-
-// A retry runs in a new process, so the time is kept in a file. Playwright
-// empties this folder at the start of every run, but not between retries.
-const lastLoginFile = (testInfo: TestInfo) =>
-  join(testInfo.project.outputDir, 'last-login.txt');
-
-function rememberLogin(testInfo: TestInfo) {
-  const file = lastLoginFile(testInfo);
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, String(Date.now()));
-}
-
-// On a retry, starts at least 60 s after the previous attempt's last login.
-export async function waitForLoginWindow(testInfo: TestInfo) {
-  if (testInfo.retry === 0) return;
-  let lastLogin: number;
-  try {
-    lastLogin = Number(readFileSync(lastLoginFile(testInfo), 'utf8'));
-  } catch {
-    return; // The previous attempt failed before its first login.
-  }
-  const wait = Math.max(0, lastLogin + LOGIN_WINDOW_MS - Date.now());
-  testInfo.setTimeout(testInfo.timeout + wait);
-  await delay(wait);
-}
 
 // fill() writes its value into the HTML report, even when the test passes.
 // This enters the value without recording it there.
@@ -79,13 +47,13 @@ export async function submitSecrets(
   }
 }
 
+// Returns the access token, or '' when a refused login was expected.
 export async function logIn(
   page: Page,
-  testInfo: TestInfo,
   mobile: string,
   password: string,
   expectedStatus = 200,
-) {
+): Promise<string> {
   const login = new LoginPage(page);
   // The app first tries to restore a session. If that fails after the login,
   // it signs the user out again, so let it finish.
@@ -96,12 +64,10 @@ export async function logIn(
 
   await fillSecret(login.idInput, mobile);
   await fillSecret(login.passwordInput, password);
-  rememberLogin(testInfo);
   const response = await submitSecrets(page, 'login', login.signInButton, [
     login.idInput,
     login.passwordInput,
   ]);
-  rememberLogin(testInfo);
 
   if (response.status() === 429) {
     const { code } = (await response.json().catch(() => ({}))) as {
@@ -114,4 +80,6 @@ export async function logIn(
     );
   }
   expect(response.status(), 'login response status').toBe(expectedStatus);
+  if (!response.ok()) return '';
+  return ((await response.json()) as { accessToken: string }).accessToken;
 }
