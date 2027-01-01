@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test:local": "playwright test --project=local",
-    "test:staging": "playwright test --project=staging"
+    "test:staging": "playwright test --project=staging",
+    "test:wallet": "playwright test --project=wallet"
   },
   "keywords": [],
   "author": "",
